@@ -1,5 +1,6 @@
 ﻿' "EidReader" is also the name of this app's namespace, hence the alias.
 Imports CardReader = Stosan.Smartcard.EID.EidReader
+Imports Stosan.Smartcard.EID
 
 Public Class IdentityReadForm
 
@@ -75,6 +76,8 @@ Public Class IdentityReadForm
                     AppLog.Write($"Photo decoded: {photo.Width}x{photo.Height}, {photo.RawFormat}")
                 End Using
             End If
+
+            ShowCardDetails(identity)
         Catch ex As Exception
             ShowError("Load identity", ex)
         Finally
@@ -82,6 +85,98 @@ Public Class IdentityReadForm
             LoadIdentityButton.Enabled = True
         End Try
     End Sub
+
+    Private Async Sub PinStatusButton_Click(sender As Object, e As EventArgs) Handles PinStatusButton.Click
+        If String.IsNullOrWhiteSpace(ReadersCombo.Text) Then
+            MessageBox.Show("Please select the reader first", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
+
+        Dim readerName = ReadersCombo.Text
+        AppLog.Write($"Check PIN tries clicked, reader: {readerName}")
+        PinStatusButton.Enabled = False
+        UseWaitCursor = True
+        Try
+            ' No PIN is sent; the library picks a command that does not lower the counter (see EidReader.ReadPinStatus).
+            Dim status = Await Task.Run(Function() New CardReader(readerName).ReadPinStatus())
+            If status Is Nothing Then
+                MessageBox.Show("Could not read the card." & vbCrLf & vbCrLf & "Details in the log: " & AppLog.FilePath,
+                                "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+
+            Dim color = If(status.Blocked, Drawing.Color.Red,
+                           If(status.TriesLeft.HasValue AndAlso status.TriesLeft.Value < 3, Drawing.Color.DarkOrange, SystemColors.WindowText))
+            SetDetail("PIN", status.ToString(), color)
+            FitDetailColumns()
+        Catch ex As Exception
+            ShowError("Check PIN tries", ex)
+        Finally
+            UseWaitCursor = False
+            PinStatusButton.Enabled = True
+        End Try
+    End Sub
+
+    ''' <summary>Fills the Card list: extra identity fields, photo check and the card data.</summary>
+    Private Sub ShowCardDetails(identity As Identity)
+        CardDetailsList.BeginUpdate()
+        Try
+            CardDetailsList.Items.Clear()
+            SetDetail("Third name initial", identity.ThirdFirstNameInitial)
+            SetDetail("Noble condition", identity.NobleCondition)
+            SetDetail("Document type", identity.DocumentTypeText)
+            SetDetail("Special status", identity.SpecialStatusText)
+
+            If identity.PhotoVerified Is Nothing Then
+                SetDetail("Photo check", "not checked")
+            ElseIf identity.PhotoVerified.Value Then
+                SetDetail("Photo check", $"OK ({HashName(identity.PhotoHash)} matches)", Drawing.Color.Green)
+            Else
+                SetDetail("Photo check", $"DOES NOT MATCH ({HashName(identity.PhotoHash)})", Drawing.Color.Red)
+            End If
+
+            Dim card = identity.Card
+            If card IsNot Nothing Then
+                SetDetail("Applet version", card.AppletVersionText)
+                SetDetail("Life cycle", card.LifeCycleText)
+                SetDetail("Global OS version", $"0x{card.GlobalOsVersion:X4}")
+                SetDetail("ATR", card.Atr)
+            End If
+
+            SetDetail("PIN", "click 'Check PIN tries'", SystemColors.GrayText)
+        Finally
+            CardDetailsList.EndUpdate()
+        End Try
+        FitDetailColumns()
+    End Sub
+
+    ''' <summary>Column widths in the designer do not follow the DPI: size them to their content (-1) and the rest (-2).</summary>
+    Private Sub FitDetailColumns()
+        FieldColumn.Width = -1
+        ValueColumn.Width = -2
+    End Sub
+
+    ''' <summary>Adds a row to the Card list, or changes it when a row with that name is already there.</summary>
+    Private Sub SetDetail(field As String, value As String, Optional color As Color = Nothing)
+        Dim item = CardDetailsList.Items.Cast(Of ListViewItem)().FirstOrDefault(Function(i) i.Text = field)
+        If item Is Nothing Then
+            item = CardDetailsList.Items.Add(field)
+            item.SubItems.Add("")
+            item.UseItemStyleForSubItems = False
+        End If
+        item.SubItems(1).Text = If(String.IsNullOrEmpty(value), "-", value)
+        item.SubItems(1).ForeColor = If(color.IsEmpty, SystemColors.WindowText, color)
+    End Sub
+
+    Private Shared Function HashName(hash As Byte()) As String
+        If hash Is Nothing Then Return "hash"
+        Select Case hash.Length
+            Case 20 : Return "SHA-1"
+            Case 32 : Return "SHA-256"
+            Case 48 : Return "SHA-384"
+            Case Else : Return "hash"
+        End Select
+    End Function
 
     Private Shared Sub ShowError(action As String, ex As Exception)
         AppLog.Write($"{action} failed: {ex}")

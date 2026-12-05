@@ -62,6 +62,12 @@ Partial Class IdentityReadForm
         Me.LoadIdentityButton = New System.Windows.Forms.Button()
         Me.PhotoPictureBox = New System.Windows.Forms.PictureBox()
         Me.Label17 = New System.Windows.Forms.Label()
+        Me.CardGroupBox = New System.Windows.Forms.GroupBox()
+        Me.CardDetailsList = New System.Windows.Forms.ListView()
+        Me.FieldColumn = New System.Windows.Forms.ColumnHeader()
+        Me.ValueColumn = New System.Windows.Forms.ColumnHeader()
+        Me.PinStatusButton = New System.Windows.Forms.Button()
+        Me.CardGroupBox.SuspendLayout()
         CType(Me.IdentityBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.AddressBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PhotoPictureBox, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -382,11 +388,54 @@ Partial Class IdentityReadForm
         Me.Label17.TabIndex = 35
         Me.Label17.Text = "Photo:"
         '
+        'CardGroupBox
+        '
+        Me.CardGroupBox.Controls.Add(Me.CardDetailsList)
+        Me.CardGroupBox.Controls.Add(Me.PinStatusButton)
+        Me.CardGroupBox.Location = New System.Drawing.Point(576, 80)
+        Me.CardGroupBox.Name = "CardGroupBox"
+        Me.CardGroupBox.Size = New System.Drawing.Size(296, 416)
+        Me.CardGroupBox.TabIndex = 36
+        Me.CardGroupBox.TabStop = False
+        Me.CardGroupBox.Text = "Card"
+        '
+        'CardDetailsList
+        '
+        Me.CardDetailsList.Columns.AddRange(New System.Windows.Forms.ColumnHeader() {Me.FieldColumn, Me.ValueColumn})
+        Me.CardDetailsList.FullRowSelect = True
+        Me.CardDetailsList.HeaderStyle = System.Windows.Forms.ColumnHeaderStyle.Nonclickable
+        Me.CardDetailsList.Location = New System.Drawing.Point(8, 20)
+        Me.CardDetailsList.Name = "CardDetailsList"
+        Me.CardDetailsList.Size = New System.Drawing.Size(280, 352)
+        Me.CardDetailsList.TabIndex = 0
+        Me.CardDetailsList.UseCompatibleStateImageBehavior = False
+        Me.CardDetailsList.View = System.Windows.Forms.View.Details
+        '
+        'FieldColumn
+        '
+        Me.FieldColumn.Text = "Field"
+        Me.FieldColumn.Width = 110
+        '
+        'ValueColumn
+        '
+        Me.ValueColumn.Text = "Value"
+        Me.ValueColumn.Width = 160
+        '
+        'PinStatusButton
+        '
+        Me.PinStatusButton.Location = New System.Drawing.Point(8, 380)
+        Me.PinStatusButton.Name = "PinStatusButton"
+        Me.PinStatusButton.Size = New System.Drawing.Size(120, 23)
+        Me.PinStatusButton.TabIndex = 1
+        Me.PinStatusButton.Text = "Check PIN tries"
+        Me.PinStatusButton.UseVisualStyleBackColor = True
+        '
         'IdentityReadForm
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
-        Me.ClientSize = New System.Drawing.Size(679, 511)
+        Me.ClientSize = New System.Drawing.Size(884, 511)
+        Me.Controls.Add(Me.CardGroupBox)
         Me.Controls.Add(Me.Label17)
         Me.Controls.Add(Me.PhotoPictureBox)
         Me.Controls.Add(Me.LoadIdentityButton)
@@ -429,6 +478,7 @@ Partial Class IdentityReadForm
         CType(Me.IdentityBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.AddressBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.PhotoPictureBox, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.CardGroupBox.ResumeLayout(False)
         Me.ResumeLayout(False)
         Me.PerformLayout
 
@@ -472,4 +522,9 @@ End Sub
     Friend WithEvents LoadIdentityButton As Button
     Friend WithEvents PhotoPictureBox As PictureBox
     Friend WithEvents Label17 As Label
+    Friend WithEvents CardGroupBox As GroupBox
+    Friend WithEvents CardDetailsList As ListView
+    Friend WithEvents FieldColumn As ColumnHeader
+    Friend WithEvents ValueColumn As ColumnHeader
+    Friend WithEvents PinStatusButton As Button
 End Class
