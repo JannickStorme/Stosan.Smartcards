@@ -54,7 +54,7 @@ namespace Stosan.Smartcard
         /// <summary>
         ///     Indicates if the Trace is enabled or not.
         /// </summary>
-        private bool _Trace = false;
+        private bool _Trace = SmartcardTrace.Enabled;
 
 
         /// <summary>
@@ -424,7 +424,10 @@ namespace Stosan.Smartcard
             if (ret != 0)
                 throw new SmartcardException(_Trace, "SCard.Transmit", ret);
             var respApdu = new RespApdu(responseBuffer, responseLength);
-            Trace.WriteLineIf(_Trace, respApdu.ToString());
+            if (SmartcardTrace.IncludeCardData)
+                Trace.WriteLineIf(_Trace, respApdu.ToString());
+            else
+                Trace.WriteLineIf(_Trace, $"<-- R-APDU: {responseLength} bytes (data not logged), SW1SW2: 0x{respApdu.SW1SW2:X04}");
         }
 
         /// <summary>

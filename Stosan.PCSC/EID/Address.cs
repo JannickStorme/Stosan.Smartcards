@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -55,6 +56,14 @@ namespace Stosan.Smartcard.EID
         public override string ToString()
         {
             return $"{Street} - {Zip} {Municipality}";
+        }
+
+        /// <summary>Names of the fields that stayed empty (for the trace; the values themselves are not logged).</summary>
+        internal IEnumerable<string> EmptyFields()
+        {
+            if (string.IsNullOrEmpty(Street)) yield return nameof(Street);
+            if (string.IsNullOrEmpty(Zip)) yield return nameof(Zip);
+            if (string.IsNullOrEmpty(Municipality)) yield return nameof(Municipality);
         }
     }
 }

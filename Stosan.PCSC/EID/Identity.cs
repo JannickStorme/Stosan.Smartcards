@@ -54,6 +54,7 @@ namespace Stosan.Smartcard.EID
         internal static Identity Parse(byte[] data)
         {
             var identity = new Identity();
+            var tagsSeen = new List<string>(); // tag(length), for the trace
             using (var memoryStream = new MemoryStream(data))
             {
                 using (var binaryReader = new BinaryReader(memoryStream))
@@ -64,6 +65,7 @@ namespace Stosan.Smartcard.EID
                     {
                         var length = binaryReader.ReadByte();
                         var bytes = binaryReader.ReadBytes(length);
+                        tagsSeen.Add($"{id:X2}({length})");
                         switch (id)
                         {
                             case 0x01:
@@ -116,7 +118,22 @@ namespace Stosan.Smartcard.EID
                 }
             }
 
+            SmartcardTrace.Write($"EID: identity file {data.Length} bytes, tags read: {string.Join(" ", tagsSeen)}");
             return identity;
+        }
+
+        /// <summary>Names of the fields that stayed empty (for the trace; the values themselves are not logged).</summary>
+        internal IEnumerable<string> EmptyFields()
+        {
+            var fields = new Dictionary<string, string>
+            {
+                {nameof(CardNumber), CardNumber}, {nameof(ChipNumber), ChipNumber},
+                {nameof(ValidityDateBegin), ValidityDateBegin}, {nameof(ValidityDateEnd), ValidityDateEnd},
+                {nameof(Municipality), Municipality}, {nameof(NationalNumber), NationalNumber},
+                {nameof(Surname), Surname}, {nameof(FirstName), FirstName}, {nameof(Nationality), Nationality},
+                {nameof(BirthLocation), BirthLocation}, {nameof(BirthDate), BirthDate}, {nameof(Gender), Gender}
+            };
+            return fields.Where(f => string.IsNullOrEmpty(f.Value)).Select(f => f.Key);
         }
 
         public override string ToString()

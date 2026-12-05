@@ -42,10 +42,8 @@ namespace Stosan.Smartcard
         /// </summary>
         public SmartcardReader()
         {
+            // Tracing follows SmartcardTrace.Enabled.
             _WinSCard = new WinSCard();
-#if DEBUG
-            _WinSCard.TraceSCard = true;
-#endif
             _ReaderName = null;
         }
 
