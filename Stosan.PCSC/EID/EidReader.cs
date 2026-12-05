@@ -252,8 +252,9 @@ namespace Stosan.Smartcard.EID
         }
 
         /// <summary>
-        ///     Some readers now and then fail a transmit with an I/O error (0x45D) in the middle of a long read.
-        ///     Then connect again and read the whole file once more (at most 3 tries).
+        ///     Some readers now and then fail a transmit with an I/O error (0x45D) in the middle of a long read, sometimes
+        ///     several times in a row. Then wait a little, connect again and read the whole file once more
+        ///     (<see cref="ReadAttempts" /> tries, waiting 100, 200, 300... ms).
         /// </summary>
         private byte[] ReadFileWithRetry(SmartcardReader reader, CmdApdu selectCmd, string fileName, CancellationToken token)
         {
@@ -264,11 +265,12 @@ namespace Stosan.Smartcard.EID
                 {
                     return ReadFile(reader, selectCmd, fileName);
                 }
-                catch (SmartcardException ex) when (attempt < 3)
+                catch (SmartcardException ex) when (attempt < ReadAttempts)
                 {
                     SmartcardTrace.Write($"EID: reading {fileName} failed (0x{ex.Status:X8} {ex.Message.Trim()}), " +
-                                         $"connecting again for try {attempt + 1} of 3");
+                                         $"connecting again for try {attempt + 1} of {ReadAttempts}");
                     reader.Disconnect();
+                    if (token.WaitHandle.WaitOne(100 * attempt)) token.ThrowIfCancellationRequested();
                     if (ConnectToEid(reader) == null) throw;
                 }
             }
@@ -325,6 +327,15 @@ namespace Stosan.Smartcard.EID
             return resp;
         }
 
+        /// <summary>
+        ///     Bytes asked per READ BINARY. Smaller blocks (240, 224, 128) were measured against a reader with I/O errors:
+        ///     no difference, so the maximum is kept.
+        /// </summary>
+        private const int ReadBlockSize = 256;
+
+        /// <summary>Tries per file when the reader fails a transmit (the errors can come several in a row).</summary>
+        internal static int ReadAttempts = 5;
+
         private static byte[] ReadFile(SmartcardReader reader, CmdApdu selectCmd, string fileName)
         {
             var respApdu = reader.Exchange(selectCmd); // Select file
@@ -341,16 +352,23 @@ namespace Stosan.Smartcard.EID
                 var command = new List<byte> { 0x00, 0xB0 };
                 command.Add((byte) (position >> 8)); // offset, big-endian
                 command.Add((byte) position);
-                command.Add(0x00);
+                command.Add(unchecked((byte) ReadBlockSize)); // 256 is sent as 00
                 respApdu = reader.Exchange(new CmdApdu(command.ToArray()));
                 switch (respApdu.SW1)
                 {
                     case 0x90:
-                        bytes.AddRange(respApdu.Data);
-                        position += 256; // 256 max per read
+                        var data = respApdu.Data ?? new byte[0];
+                        bytes.AddRange(data);
+                        position += (ushort) data.Length;
+                        if (data.Length < ReadBlockSize)
+                        {
+                            // Less than asked: that was the end of the file.
+                            SmartcardTrace.Write($"EID: read {fileName}: {bytes.Count} bytes");
+                            return bytes.ToArray();
+                        }
                         continue;
                     default:
-                        // A file that is an exact multiple of 256 bytes long ends with "offset outside the file".
+                        // A file that is an exact multiple of the block size ends with "offset outside the file".
                         if (respApdu.SW1SW2 == 0x6B00 && bytes.Count > 0)
                         {
                             SmartcardTrace.Write($"EID: read {fileName}: {bytes.Count} bytes");

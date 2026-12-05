@@ -77,39 +77,32 @@ namespace Stosan.Smartcard
         }
 
         /// <summary>
-        ///     Gets the established active protocol.
-        /// </summary>
-        /// <value>The active protocol.</value>
-        private ScardProtocol SCardProtocol
-        {
-            get { return (ScardProtocol) _ActiveSCardProtocol; }
-        }
-
-        /// <summary>
-        ///     Gets a value indicating whether the resourete manager context is extablished.
-        /// </summary>
-        /// <value><c>true</c> if [context extablished]; otherwise, <c>false</c>.</value>
-        public bool IsRmContextEstablished
-        {
-            get { return _Context != (IntPtr) 0; }
-        }
-
-        /// <summary>
-        ///     Gets a value indicating whether the card context is extablished.
-        /// </summary>
-        /// <value><c>true</c> if [context extablished]; otherwise, <c>false</c>.</value>
-        public bool IsCardContextEstablished
-        {
-            get { return _Card != (IntPtr) 0; }
-        }
-
-        /// <summary>
         ///     Gets a value indicating whether smart card is present in the previous selected reader.
         /// </summary>
         /// <value><c>true</c> if [card activated]; otherwise, <c>false</c>.</value>
         public bool IsCardPresent
         {
             get { return !string.IsNullOrEmpty(ReaderName) && GetCardPresentState(_ConnectedReaderName); }
+        }
+
+        /// <summary>
+        ///     Gets a value indicating whether smart card is present.
+        /// </summary>
+        /// <param name="szReader">
+        ///     The name of the reader that contains the target card.
+        /// </param>
+        /// <value><c>true</c> if [card activated]; otherwise, <c>false</c>.</value>
+        private bool GetCardPresentState(string szReader)
+        {
+            var readerStates = new ScardReaderstate[1];
+            readerStates[0].m_szReader = szReader;
+            readerStates[0].m_dwEventState = (uint) ScardCardState.Unaware;
+            readerStates[0].m_dwCurrentState = (uint) ScardCardState.Unaware;
+
+            int ret = WinscardWrapper.SCardGetStatusChange(_Context, 100, readerStates, 1);
+            if (ret != 0) throw new SmartcardException(_Trace, "SCard.Connect", ret);
+
+            return (readerStates[0].m_dwEventState & (uint) ScardCardState.Present) == (uint) ScardCardState.Present;
         }
 
 
@@ -237,110 +230,6 @@ namespace Stosan.Smartcard
             return _ReaderStrings;
         }
 
-        /// <summary>
-        ///     The WaitForCardPresent function blocks execution until there is one card
-        ///     present in the previous selected reader.
-        /// </summary>
-        public void WaitForCardPresent()
-        {
-            if (string.IsNullOrEmpty(ReaderName) == false)
-            {
-                WaitForCardPresent(_ConnectedReaderName);
-            }
-        }
-
-        /// <summary>
-        ///     The WaitForCardPresent function blocks execution until there is one card in the reader.
-        /// </summary>
-        /// <param name="szReader">
-        ///     The name of the reader that contains the target card.
-        /// </param>
-        /// <param name="timeOut"></param>
-        public void WaitForCardPresent(string szReader, int timeOut = 0)
-        {
-            var readerStates = new ScardReaderstate[1];
-            readerStates[0].m_szReader = szReader;
-            readerStates[0].m_dwEventState = (uint) ScardCardState.Unaware;
-            readerStates[0].m_dwCurrentState = (uint) ScardCardState.Unaware;
-            int ret = WinscardWrapper.SCardGetStatusChange(_Context, 10, readerStates, 1);
-            if (ret != 0)
-                throw new SmartcardException(_Trace, "SCard.WaitForCardPresent", ret);
-
-            if ((readerStates[0].m_dwEventState & (uint) ScardCardState.Present) == (uint) ScardCardState.Present)
-                return;
-            Trace.WriteLineIf(TraceSCard, "    Wait for card present...");
-
-            do
-            {
-                ret = WinscardWrapper.SCardGetStatusChange(_Context, 10, readerStates, 1);
-                if (ret != 0)
-                    throw new SmartcardException(_Trace, "SCard.WaitForCardPresent", ret);
-            }
-            while ((readerStates[0].m_dwEventState & (uint) ScardCardState.Present) != (uint) ScardCardState.Present);
-        }
-
-        /// <summary>
-        ///     The WaitForCardRemoval function blocks execution until there is no card
-        ///     present in the previous selected the selected reader.
-        /// </summary>
-        public void WaitForCardRemoval()
-        {
-            if (string.IsNullOrEmpty(ReaderName) == false)
-            {
-                WaitForCardRemoval(_ConnectedReaderName);
-            }
-        }
-
-        /// <summary>
-        ///     The WaitForCardRemoval function blocks execution until there is no card in the reader.
-        /// </summary>
-        /// <param name="szReader">
-        ///     The name of the reader that contains the target card.
-        /// </param>
-        public void WaitForCardRemoval(string szReader)
-        {
-            var readerStates = new ScardReaderstate[1];
-            readerStates[0].m_szReader = szReader;
-            readerStates[0].m_dwEventState = (uint) ScardCardState.Unaware;
-            readerStates[0].m_dwCurrentState = (uint) ScardCardState.Unaware;
-
-            int ret = WinscardWrapper.SCardGetStatusChange(_Context, 10, readerStates, 1);
-            if (ret != 0)
-                throw new SmartcardException(_Trace, "SCard.WaitForCardRemoval", ret);
-
-            if ((readerStates[0].m_dwEventState & (uint) ScardCardState.Empty) == (uint) ScardCardState.Empty)
-            {
-                return;
-            }
-            Trace.WriteLineIf(TraceSCard, "    Wait for card removal...");
-
-            do
-            {
-                ret = WinscardWrapper.SCardGetStatusChange(_Context, 10, readerStates, 1);
-                if (ret != 0) throw new SmartcardException(_Trace, "SCard.WaitForCardRemoval", ret);
-            } while ((readerStates[0].m_dwEventState & (uint) ScardCardState.Empty) != (uint) ScardCardState.Empty);
-        }
-
-        /// <summary>
-        ///     Gets a value indicating whether smart card is present.
-        /// </summary>
-        /// <param name="szReader">
-        ///     The name of the reader that contains the target card.
-        /// </param>
-        /// <value><c>true</c> if [card activated]; otherwise, <c>false</c>.</value>
-        public bool GetCardPresentState(string szReader)
-        {
-            var readerStates = new ScardReaderstate[1];
-            readerStates[0].m_szReader = szReader;
-            readerStates[0].m_dwEventState = (uint) ScardCardState.Unaware;
-            readerStates[0].m_dwCurrentState = (uint) ScardCardState.Unaware;
-
-            int ret = WinscardWrapper.SCardGetStatusChange(_Context, 100, readerStates, 1);
-            if (ret != 0) throw new SmartcardException(_Trace, "SCard.Connect", ret);
-
-            return (readerStates[0].m_dwEventState & (uint) ScardCardState.Present) == (uint) ScardCardState.Present;
-        }
-
 
         /// <summary>
         ///     The SCardConnect function establishes a connection (using a specific resource manager context)
@@ -386,7 +275,6 @@ namespace Stosan.Smartcard
             {
                 _ConnectedReaderName = null;
                 throw new SmartcardException(_Trace, "SCard.Connect", ret);
-                //Trace.WriteLineIf(pcscTrace, String.Format("    Error: SCardConnect failed with 0x{0:X8}.", ret));
             }
         }
 
@@ -430,118 +318,6 @@ namespace Stosan.Smartcard
                 Trace.WriteLineIf(_Trace, $"<-- R-APDU: {responseLength} bytes (data not logged), SW1SW2: 0x{respApdu.SW1SW2:X04}");
         }
 
-        /// <summary>
-        ///     The SCardGetAttrib function gets the current reader attributes.
-        ///     It does not affect the state of the reader, driver, or card.
-        /// </summary>
-        /// <param name="AttrId">
-        ///     Identifier for the attribute to get.
-        /// </param>
-        public void GetAttrib(ScardAttr AttrId)
-        {
-            var respBuffer = new byte[512];
-            int respLength = respBuffer.Length;
-            GetAttrib(AttrId, respBuffer, ref respLength);
-        }
-
-        /// <summary>
-        ///     The SCardGetAttrib function gets the current reader attributes.
-        ///     It does not affect the state of the reader, driver, or card.
-        /// </summary>
-        /// <param name="attrId">
-        ///     Identifier for the attribute to get.
-        /// </param>
-        public void GetAttrib(uint attrId)
-        {
-            var respBuffer = new byte[512];
-            int respLength = respBuffer.Length;
-            GetAttrib(attrId, respBuffer, ref respLength);
-        }
-
-        /// <summary>
-        ///     The SCardGetAttrib function gets the current reader attributes.
-        ///     It does not affect the state of the reader, driver, or card.
-        /// </summary>
-        /// <param name="attrId">
-        ///     Identifier for the attribute to get.
-        /// </param>
-        /// <param name="responseBuffer">
-        ///     The response buffer.
-        /// </param>
-        /// <param name="responseLength">
-        ///     Supplies the length of the responseBuffer in bytes, and receives the actual length
-        ///     of the received attribute.
-        /// </param>
-        public void GetAttrib(ScardAttr attrId, byte[] responseBuffer, ref int responseLength)
-        {
-            GetAttrib((uint) attrId, responseBuffer, ref responseLength);
-        }
-
-        /// <summary>
-        ///     The SCardGetAttrib function gets the current reader attributes.
-        ///     It does not affect the state of the reader, driver, or card.
-        /// </summary>
-        /// <param name="attrId">
-        ///     Identifier for the attribute to get.
-        /// </param>
-        /// <param name="responseBuffer">
-        ///     The response buffer.
-        /// </param>
-        /// <param name="responseLength">
-        ///     Supplies the length of the responseBuffer in bytes, and receives the actual length
-        ///     of the received attribute.
-        /// </param>
-        public void GetAttrib(uint attrId, byte[] responseBuffer, ref int responseLength)
-        {
-            Trace.WriteLineIf(_Trace, $"    SCard.SCardGetAttrib(AttrId: {(ScardAttr) attrId})");
-            int ret = WinscardWrapper.SCardGetAttrib(_Card, attrId, responseBuffer, ref responseLength);
-            if (ret != 0)
-                throw new SmartcardException(_Trace, "SCard.Control", ret);
-            Trace.WriteLineIf(_Trace, HexFormatting.Dump("        Attr. Value: 0x", responseBuffer, responseLength, 16, ValueFormat.HexAscii));
-        }
-
-
-        /// <summary>
-        ///     The SCardControl function gives you direct control of the reader.
-        ///     You can call it any time after a successful call to SCardConnect and before
-        ///     a successful call to SCardDisconnect. The effect on the state of the reader
-        ///     depends on the control code.
-        /// </summary>
-        /// <param name="dwControlCode">
-        ///     Control code for the operation. This value identifies the specific operation to be performed.
-        /// </param>
-        /// <param name="inBuffer">
-        ///     A buffer that contains the data required to perform the operation.
-        ///     This parameter can be null if the dwControlCode parameter specifies an operation that does
-        ///     not require input data.
-        /// </param>
-        /// <param name="inBufferLength">
-        ///     Length of the input buffer.
-        /// </param>
-        /// <param name="outBuffer">
-        ///     The output buffer.
-        /// </param>
-        /// <param name="outBufferSize">
-        ///     Size, in bytes, of the output buffer.
-        /// </param>
-        /// <param name="bytesReturned">
-        ///     Supplies the length, in bytes, of the outBuffer parameter.
-        /// </param>
-        public void Control(uint dwControlCode, byte[] inBuffer, int inBufferLength, byte[] outBuffer, int outBufferSize,
-            ref int bytesReturned)
-        {
-            Trace.WriteLineIf(_Trace, $"    SCard.Control (Cntrl Code: 0x{dwControlCode:X}");
-            int ret = WinscardWrapper.SCardControl(_Card,
-                dwControlCode,
-                inBuffer,
-                inBufferLength,
-                outBuffer,
-                outBufferSize,
-                ref bytesReturned);
-            if (ret != 0)
-                throw new SmartcardException(_Trace, "SCard.Control", ret);
-            Trace.WriteLineIf(_Trace, HexFormatting.Dump("        Value: 0x", outBuffer, bytesReturned, 16, ValueFormat.HexAscii));
-        }
 
         /// <summary>
         ///     The SCardDisconnect function terminates a connection previously opened between the calling
@@ -617,65 +393,6 @@ namespace Stosan.Smartcard
         }
 
         /// <summary>
-        ///     The SCardReconnect function reestablishes an existing connection between the calling application and
-        ///     a smart card. This function moves a card handle from direct access to general access, or acknowledges
-        ///     and clears an error condition that is preventing further access to the card.
-        /// </summary>
-        public void Reconnect()
-        {
-            Reconnect(ScardShareMode.Exclusive, ScardProtocol.Tx, ScardDisconnect.Unpower);
-        }
-
-        /// <summary>
-        ///     The SCardReconnect function reestablishes an existing connection between the calling application and
-        ///     a smart card. This function moves a card handle from direct access to general access, or acknowledges
-        ///     and clears an error condition that is preventing further access to the card.
-        /// </summary>
-        /// <param name="disconnectAction">
-        ///     Action to take on the card in the connected reader on close.
-        /// </param>
-        /// <returns>
-        ///     If the function succeeds, the function returns SCARD_S_SUCCESS.
-        ///     If the function fails, it returns an error code.
-        /// </returns>
-        public void Reconnect(ScardDisconnect disconnectAction)
-        {
-            Reconnect(ScardShareMode.Exclusive, ScardProtocol.Tx, disconnectAction);
-        }
-
-        /// <summary>
-        ///     The SCardReconnect function reestablishes an existing connection between the calling application and
-        ///     a smart card. This function moves a card handle from direct access to general access, or acknowledges
-        ///     and clears an error condition that is preventing further access to the card.
-        /// </summary>
-        /// <param name="dwShareMode">
-        ///     A flag that indicates whether other applications may form connections to the card.
-        /// </param>
-        /// <param name="dwPrefProtocol">
-        ///     A bitmask of acceptable protocols for the connection. Possible values may be combined with the OR operation.
-        /// </param>
-        /// <param name="disconnectAction">
-        ///     Action to take on the card in the connected reader on close.
-        /// </param>
-        /// <returns>
-        ///     If the function succeeds, the function returns SCARD_S_SUCCESS.
-        ///     If the function fails, it returns an error code.
-        /// </returns>
-        public void Reconnect(ScardShareMode dwShareMode, ScardProtocol dwPrefProtocol,
-            ScardDisconnect disconnectAction)
-        {
-            int ret = WinscardWrapper.SCardReconnect(_Card, (uint) dwShareMode, (uint) dwPrefProtocol,
-                (uint) disconnectAction, out _ActiveSCardProtocol);
-            if (ret != 0)
-                throw new SmartcardException(_Trace, "SCard.Reconnect", ret);
-            Trace.WriteLineIf(_Trace,
-                $"    SCard.Reconnect(SHARE_MODE.{dwShareMode}, SCARD_PROTOCOL.{dwPrefProtocol}, SCARD_DISCONNECT.{disconnectAction} )");
-            Trace.WriteLineIf(_Trace,
-                $"        Active Protocol: SCARD_PROTOCOL.{(ScardProtocol) _ActiveSCardProtocol} ");
-            Trace.WriteLineIf(TraceSCard, HexFormatting.Dump("        ATR: 0x", Atr, Atr.Length, 24));
-        }
-
-        /// <summary>
         ///     The SCardReleaseContext function closes an established resource manager context,
         ///     freeing any resources allocated under that context.
         /// </summary>
@@ -697,20 +414,5 @@ namespace Stosan.Smartcard
             Trace.WriteLineIf(_Trace, "    SCard.ReleaseContext...");
         }
 
-        /// <summary>
-        ///     This function implements the functionality of the SCARD_CTL_CODE Macro (WinSmCrd.h).
-        /// </summary>
-        /// <param name="code">The Control Code.</param>
-        /// <returns>
-        ///     The WinSCardControl dwControlCode.
-        /// </returns>
-        public int GetSCardCtlCode(int code)
-        {
-            const int fileDeviceSmartcard = 0x00000031;
-            const int methodBuffered = 0;
-            const int fileAnyAccess = 0;
-
-            return ((fileDeviceSmartcard) << 16) | ((fileAnyAccess) << 14) | ((code) << 2) | (methodBuffered);
-        }
     }
 }

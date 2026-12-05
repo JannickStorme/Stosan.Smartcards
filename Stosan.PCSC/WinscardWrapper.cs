@@ -115,37 +115,6 @@ namespace Stosan.Smartcard
 
 
         /// <summary>
-        ///     The SCardReconnect function reestablishes an existing connection between the calling application and
-        ///     a smart card. This function moves a card handle from direct access to general access, or acknowledges
-        ///     and clears an error condition that is preventing further access to the card.
-        /// </summary>
-        /// <param name="hCard">
-        ///     Reference value obtained from a previous call to SCardConnect.
-        /// </param>
-        /// <param name="dwShareMode">
-        ///     A flag that indicates whether other applications may form connections to the card.
-        /// </param>
-        /// <param name="dwPrefProtocol">
-        ///     A bitmask of acceptable protocols for the connection. Possible values may be combined with the OR operation.
-        /// </param>
-        /// <param name="dwInitialization">
-        ///     Type of initialization that should be performed on the card.
-        /// </param>
-        /// <param name="pdwActiveProtocol">
-        ///     Flag that indicates the established active protocol.
-        /// </param>
-        /// <returns>
-        ///     If the function succeeds, the function returns SCARD_S_SUCCESS.
-        ///     If the function fails, it returns an error code.
-        /// </returns>
-        [DllImport("WinScard.dll")]
-        public static extern int SCardReconnect(IntPtr hCard,
-            uint dwShareMode,
-            uint dwPrefProtocol,
-            uint dwInitialization,
-            out uint pdwActiveProtocol);
-
-        /// <summary>
         ///     The SCardListReaders function provides the list of readers within a set of named reader groups, eliminating
         ///     duplicates.
         /// </summary>
@@ -245,50 +214,9 @@ namespace Stosan.Smartcard
             ref int pcbRecvLength);
 
 
-        /// <summary>
-        ///     The SCardControl function gives you direct control of the reader.
-        ///     You can call it any time after a successful call to SCardConnect and
-        ///     before a successful call to SCardDisconnect. The effect on the state
-        ///     of the reader depends on the control code.
-        /// </summary>
-        /// <param name="hCard">Reference value returned from SCardConnect.</param>
-        /// <param name="dwControlCode"></param>
-        /// <param name="lpInBuffer"></param>
-        /// <param name="nInBufferSize"></param>
-        /// <param name="lpOutBuffer"></param>
-        /// <param name="nOutBufferSize"></param>
-        /// <param name="lpBytesReturned"></param>
-        /// <returns>
-        ///     If the function succeeds, the function returns SCARD_S_SUCCESS.
-        ///     If the function fails, it returns an error code.
-        /// </returns>
-        [DllImport("WinScard.dll")]
-        public static extern int SCardControl(IntPtr hCard,
-            uint dwControlCode,
-            byte[] lpInBuffer,
-            int nInBufferSize,
-            byte[] lpOutBuffer,
-            int nOutBufferSize,
-            ref int lpBytesReturned);
 
 
-        /// <summary>
-        ///     The SCardFreeMemory function releases memory that has been returned
-        ///     from the resource manager using the SCARD_AUTOALLOCATE length designator.
-        /// </summary>
-        /// <param name="hContext">
-        ///     Handle that identifies the resource manager context for the query.
-        /// </param>
-        /// <param name="pvMem">
-        ///     Memory block to be released.
-        /// </param>
-        /// <returns>
-        ///     If the function succeeds, the function returns SCARD_S_SUCCESS.
-        ///     If the function fails, it returns an error code.
-        /// </returns>
-        [DllImport("WinScard.dll")]
-        public static extern int SCardFreeMemory(IntPtr hContext, IntPtr pvMem);
-
+        #endregion
 
         /// <summary>
         ///     The SCardGetAttrib function gets the current reader attributes.
@@ -312,7 +240,5 @@ namespace Stosan.Smartcard
             uint dwAttrId,
             [Out] byte[] resultBuffer,
             ref int resultLength);
-
-        #endregion
     }
 }

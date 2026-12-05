@@ -120,8 +120,16 @@ The tests use made-up card files and certificates, no card or reader. They run o
 
 While it reads, the library holds a PC/SC transaction on the card, so other applications (Windows,
 a browser with eID) cannot send commands in between. Some card readers now and then fail a transmit
-with an I/O error in the middle of a long read; the library then connects again and reads the file
-once more (at most three tries).
+with an I/O error in the middle of a long read, sometimes a few in a row; the library then waits a
+little, connects again and reads the file once more (at most five tries).
+
+## History
+
+This is an old project: I wrote it around 2015 for .NET Framework, when there was no .NET library
+to be found that read the eID without the middleware. In 2026 it was modernised with the help of
+[Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant: ported to .NET 10
+and .NET Standard 2.0, cleaned up, and extended with the card data, PIN tries, certificates,
+National Register signature checks, automatic reading, export and unit tests.
 
 ## License
 

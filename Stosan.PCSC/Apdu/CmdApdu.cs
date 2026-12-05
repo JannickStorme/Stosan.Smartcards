@@ -5,82 +5,17 @@ using Stosan.Smartcard.Hex;
 
 namespace Stosan.Smartcard.Apdu
 {
-    internal class CmdApdu : ICloneable, ICmdApdu
+    /// <summary>A command APDU: CLA INS P1 P2 [Lc data] [Le].</summary>
+    internal class CmdApdu
     {
         private byte[] _Data;
         private int? _Lc;
         private int? _Le;
 
-        public CmdApdu()
-        {
-            CLA = 0;
-            INS = 0;
-            P1 = 0;
-            P2 = 0;
-            Lc = new int?();
-            Data = null;
-            Le = new int?();
-        }
-
-        public CmdApdu(string cmdApduString)
-        {
-            SetValue(cmdApduString);
-        }
-
         public CmdApdu(byte[] cmdApduBuffer)
         {
             SetValue(cmdApduBuffer);
         }
-
-        public CmdApdu(byte cla, byte ins, byte p1, byte p2, int? lc, byte[] data, int? le)
-        {
-            CLA = cla;
-            INS = ins;
-            P1 = p1;
-            P2 = p2;
-            Data = data;
-            Lc = lc;
-            Le = le;
-        }
-
-        public CmdApdu(byte cla, byte ins, byte p1, byte p2, byte[] data, int? le)
-        {
-            CLA = cla;
-            INS = ins;
-            P1 = p1;
-            P2 = p2;
-            Data = data;
-            Le = le;
-        }
-
-        public CmdApdu(CmdApdu cmdApdu)
-        {
-            CLA = cmdApdu.CLA;
-            INS = cmdApdu.INS;
-            P1 = cmdApdu.P1;
-            P2 = cmdApdu.P2;
-            Data = (byte[]) cmdApdu.Data.Clone();
-            Le = cmdApdu.Le;
-        }
-
-        #region ICloneable Members
-
-        public object Clone()
-        {
-            return new CmdApdu
-            {
-                CLA = CLA,
-                INS = INS,
-                P1 = P1,
-                P2 = P2,
-                Data = (byte[]) Data.Clone(),
-                Le = Le
-            };
-        }
-
-        #endregion
-
-        #region ICmdApdu Members
 
         public byte CLA { get; set; }
 
@@ -246,11 +181,6 @@ namespace Stosan.Smartcard.Apdu
             return list1.ToArray();
         }
 
-        public void SetValue(string cmdApduString)
-        {
-            SetValue(HexEncoding.GetBytes(cmdApduString));
-        }
-
         public void SetValue(byte[] cmdApduBuffer)
         {
             if (cmdApduBuffer == null)
@@ -390,66 +320,12 @@ namespace Stosan.Smartcard.Apdu
             }
         }
 
-        public override int GetHashCode()
-        {
-            byte num1 = CLA;
-            int hashCode1 = num1.GetHashCode();
-            num1 = INS;
-            int hashCode2 = num1.GetHashCode();
-            int num2 = hashCode1 ^ hashCode2;
-            num1 = P1;
-            int hashCode3 = num1.GetHashCode();
-            int num3 = num2 ^ hashCode3;
-            num1 = P2;
-            int hashCode4 = num1.GetHashCode();
-            return num3 ^ hashCode4 ^ Lc.GetHashCode() ^ Data.GetHashCode() ^ Le.GetHashCode();
-        }
-
-        public override bool Equals(object obj)
-        {
-            return obj != null && GetType() == obj.GetType() && this == (CmdApdu) obj;
-        }
-
         public override string ToString()
         {
             var stringBuilder = new StringBuilder();
             byte[] bytes = GetBytes();
             stringBuilder.Append(HexFormatting.Dump("--> C-APDU: 0x", bytes, bytes.Length, 16, ValueFormat.HexAscii));
             return stringBuilder.ToString();
-        }
-
-        #endregion
-
-        public static bool operator ==(CmdApdu cmdApdu1, CmdApdu cmdApdu2)
-        {
-            int num;
-            if (cmdApdu1.CLA == cmdApdu2.CLA && cmdApdu1.INS == cmdApdu2.INS &&
-                (cmdApdu1.P1 == cmdApdu2.P1 && cmdApdu1.P2 == cmdApdu2.P2))
-            {
-                int? nullable = cmdApdu1.Lc;
-                int? lc = cmdApdu2.Lc;
-                if ((nullable.GetValueOrDefault() != lc.GetValueOrDefault()
-                    ? 0
-                    : (nullable.HasValue == lc.HasValue ? 1 : 0)) != 0 &&
-                    ApduUtil.DataAreEqual(cmdApdu1.Data, cmdApdu2.Data))
-                {
-                    nullable = cmdApdu1.Le;
-                    int? le = cmdApdu2.Le;
-                    num = (nullable.GetValueOrDefault() != le.GetValueOrDefault()
-                        ? 0
-                        : (nullable.HasValue == le.HasValue ? 1 : 0)) == 0
-                        ? 1
-                        : 0;
-                    return num == 0;
-                }
-            }
-            num = 1;
-            return num == 0;
-        }
-
-        public static bool operator !=(CmdApdu cmdApdu1, CmdApdu cmdApdu2)
-        {
-            return !(cmdApdu1 == cmdApdu2);
         }
     }
 }
