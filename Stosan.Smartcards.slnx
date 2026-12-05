@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Stosan.PCSC/Stosan.Smartcard.csproj" />
+  <Project Path="EidReader/EidReader.vbproj" />
+</Solution>

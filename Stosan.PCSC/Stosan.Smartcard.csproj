@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Stosan.Smartcard</RootNamespace>
+    <AssemblyName>Stosan.Smartcard</AssemblyName>
+    <!-- The code predates nullable reference types and implicit usings. -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <Company>Stosan</Company>
+    <Product>Stosan.Smartcard</Product>
+    <Copyright>Copyright © Syx Automations Company 2015. PC/SC layer: Copyright (c) 2011, Gerhard H. Schalk (BSD license)</Copyright>
+    <Version>2.0.0</Version>
+  </PropertyGroup>
+
+</Project>
