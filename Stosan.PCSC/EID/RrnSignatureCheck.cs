@@ -88,13 +88,9 @@ namespace Stosan.Smartcard.EID
                 return;
             }
 
-            using (var chain = new X509Chain())
+            var ok = Compat.BuildChainWithRoot(rrn, cardRoot, out var cardChain);
+            using (var chain = cardChain)
             {
-                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-                chain.ChainPolicy.VerificationFlags = flags;
-                chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-                chain.ChainPolicy.CustomTrustStore.Add(cardRoot);
-                var ok = chain.Build(rrn);
                 result.ChainValid = ok;
                 result.ChainText = ok
                     ? $"signed by {RootName(chain)} from the card (that root is not in the Windows store)"
@@ -149,7 +145,7 @@ namespace Stosan.Smartcard.EID
                     foreach (var hash in new[] {HashAlgorithmName.SHA384, HashAlgorithmName.SHA256})
                     foreach (var data in variants)
                     {
-                        if (ecdsa.VerifyData(data, signature, hash, DSASignatureFormat.Rfc3279DerSequence))
+                        if (Compat.VerifyEcdsaDer(ecdsa, data, signature, hash))
                         {
                             algorithm = $"ECDSA P-{ecdsa.KeySize} {hash.Name}";
                             return true;

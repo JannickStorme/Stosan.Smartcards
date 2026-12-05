@@ -131,12 +131,12 @@ namespace Stosan.Smartcard.EID
             byte[] actual;
             switch (expectedHash.Length)
             {
-                case 20: actual = SHA1.HashData(photo); break;
-                case 32: actual = SHA256.HashData(photo); break;
-                case 48: actual = SHA384.HashData(photo); break;
+                case 20: actual = Compat.Hash(HashAlgorithmName.SHA1, photo); break;
+                case 32: actual = Compat.Hash(HashAlgorithmName.SHA256, photo); break;
+                case 48: actual = Compat.Hash(HashAlgorithmName.SHA384, photo); break;
                 default: return null;
             }
-            return CryptographicOperations.FixedTimeEquals(actual, expectedHash);
+            return Compat.FixedTimeEquals(actual, expectedHash);
         }
 
         public Address Addres { get; internal set; }

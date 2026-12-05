@@ -1,7 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- netstandard2.0: for .NET Framework 4.6.1+ and older .NET (Core) projects. -->
+    <TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
     <RootNamespace>Stosan.Smartcard</RootNamespace>
     <AssemblyName>Stosan.Smartcard</AssemblyName>
     <!-- The code predates nullable reference types and implicit usings. -->
@@ -11,8 +13,12 @@
 
     <Company>Stosan</Company>
     <Product>Stosan.Smartcard</Product>
-    <Copyright>Copyright (c) 2013-2026 Jannick Storme (MIT license). PC/SC layer: Copyright (c) 2011, Gerhard H. Schalk (BSD license)</Copyright>
+    <Copyright>Copyright (c) Jannick Storme (MIT license). PC/SC layer: Copyright (c) 2011, Gerhard H. Schalk (BSD license)</Copyright>
     <Version>2.0.0</Version>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Memory" Version="4.6.3" />
+  </ItemGroup>
 
 </Project>

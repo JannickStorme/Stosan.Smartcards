@@ -291,7 +291,8 @@ namespace Stosan.Smartcard.EID
             while (true)
             {
                 var command = new List<byte> { 0x00, 0xB0 };
-                command.AddRange(BitConverter.GetBytes(position).Reverse());
+                command.Add((byte) (position >> 8)); // offset, big-endian
+                command.Add((byte) position);
                 command.Add(0x00);
                 respApdu = reader.Exchange(new CmdApdu(command.ToArray()));
                 switch (respApdu.SW1)
@@ -317,7 +318,8 @@ namespace Stosan.Smartcard.EID
 
                 // Last frame command: 6C xx means "read again with length xx".
                 command = new List<byte> { 0x00, 0xB0 };
-                command.AddRange(BitConverter.GetBytes(position).Reverse());
+                command.Add((byte) (position >> 8)); // offset, big-endian
+                command.Add((byte) position);
                 command.Add(respApdu.SW2.Value);
                 respApdu = reader.Exchange(new CmdApdu(command.ToArray()));
                 if (respApdu.SW1SW2 == 0x9000)

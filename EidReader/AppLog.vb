@@ -19,7 +19,7 @@ Friend Module AppLog
         SmartcardTrace.IncludeCardData = includeCardData
 
         Write(New String("-"c, 60))
-        Write($"EidReader {GetType(AppLog).Assembly.GetName().Version} started, .NET {Environment.Version}, " &
+        Write($"EidReader {GetType(AppLog).Assembly.GetName().Version} started, {Runtime.InteropServices.RuntimeInformation.FrameworkDescription}, " &
               $"{If(Environment.Is64BitProcess, "64", "32")}-bit, {Environment.OSVersion}")
         Write($"Card data in the log: {If(includeCardData, "YES (--trace-data)", "no")}")
     End Sub

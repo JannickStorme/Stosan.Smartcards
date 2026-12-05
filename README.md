@@ -6,17 +6,6 @@ The library talks to the card directly through PC/SC (`winscard.dll`, part of Wi
 APDU commands. Nothing has to be installed besides a card reader: no eID software, no 32-bit
 DLLs, no PKCS#11 module.
 
-## Why
-
-I wrote this in 2013–2014. I needed to read eID cards from .NET, and at the time there was no
-.NET library to be found that did not go through the official middleware and its native DLLs.
-So I built one myself, on top of the PC/SC code that came with Gerhard H. Schalk's book on RFID,
-and worked out the rest from the card specifications of Fedict: selecting the files, reading them
-in blocks of 256 bytes, and parsing their TLV format.
-
-In 2026 it was moved from .NET Framework to .NET 10 and extended with the card data, PIN tries,
-certificates and signature checks below.
-
 ## What it reads
 
 All of this works without a PIN:
@@ -42,8 +31,8 @@ Leave that to the official software.
 
 | Folder | What |
 | --- | --- |
-| `Stosan.PCSC` | The library `Stosan.Smartcard` (C#, .NET 10): PC/SC, APDUs and the eID classes in `Stosan.Smartcard.EID` |
-| `EidReader` | A demo app (VB.NET, WinForms, .NET 10) that shows everything the library reads |
+| `Stosan.PCSC` | The library `Stosan.Smartcard` (C#, .NET 10 and .NET Standard 2.0): PC/SC, APDUs and the eID classes in `Stosan.Smartcard.EID` |
+| `EidReader` | A demo app (VB.NET, WinForms, .NET 10 and .NET Framework 4.8) that shows everything the library reads |
 | `Documentation` | Links to the official card documentation |
 
 ## Using the library
@@ -90,6 +79,19 @@ is left out: responses are logged as their length and status word only. Set
 
 The demo app writes its log to `%LOCALAPPDATA%\Stosan\EidReader\eidreader.log` ("Open log" link,
 bottom left). Start it with `--trace-data` to include card data.
+
+## Frameworks
+
+The library is built twice:
+
+- `net10.0` for .NET 10 and later;
+- `netstandard2.0` for .NET Framework 4.6.1 and later (tested on 4.8) and older .NET (Core) versions.
+
+A project picks the right one by itself. The few APIs that .NET Standard 2.0 lacks (certificate
+loading, ECDSA signatures in DER format, a chain with its own root) are in `Compat.cs`.
+
+The demo app is built for .NET 10 (folder `net10.0-windows`) and for .NET Framework 4.8
+(folder `net48`). .NET Framework 4.8 is part of Windows, so that build runs without installing anything.
 
 ## Building
 

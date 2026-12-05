@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- net48: the same app for .NET Framework 4.8, which is part of Windows. -->
+    <TargetFrameworks>net10.0-windows;net48</TargetFrameworks>
     <UseWindowsForms>true</UseWindowsForms>
     <MyType>WindowsForms</MyType>
     <StartupObject>EidReader.My.MyApplication</StartupObject>
@@ -24,6 +25,19 @@
   <ItemGroup>
     <Import Include="System.Drawing" />
     <Import Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <!-- .NET Framework: DPI awareness comes from the manifest and app.config instead of HighDpiMode. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon and pictures in the .resx files: the SDK build needs this for .NET Framework. -->
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="System.Resources.Extensions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net48'">
+    <None Remove="App.config" />
   </ItemGroup>
 
   <ItemGroup>

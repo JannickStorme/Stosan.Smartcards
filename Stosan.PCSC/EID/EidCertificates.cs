@@ -65,7 +65,7 @@ namespace Stosan.Smartcard.EID
         {
             var length = DerLength(file);
             if (length <= 0) return null;
-            return X509CertificateLoader.LoadCertificate(file.AsSpan(0, length));
+            return Compat.LoadCertificate(file.AsSpan(0, length).ToArray());
         }
 
         /// <summary>Total length (header + content) of the DER SEQUENCE at the start, or 0 when there is none.</summary>
