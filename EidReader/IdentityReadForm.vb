@@ -8,8 +8,14 @@ Imports Stosan.Smartcard
 Public Class IdentityReadForm
 
     Private _monitor As CardMonitor
+    Private _readerMonitor As ReaderMonitor
     Private _reading As Boolean
     Private _certificates As EidCertificates
+    Private _identity As Identity
+    Private _updatingReaders As Boolean
+
+    ''' <summary>Days before the end of validity from which the card shows a warning.</summary>
+    Private Const ExpiryWarningDays = 90
 
     Private Sub IdentityReadForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         ' A link to the log file, bottom left (made here instead of in the designer to keep the form file as it was).
@@ -24,10 +30,26 @@ Public Class IdentityReadForm
 
         ' Fill the reader list right away, so automatic reading can start without a click.
         LoadReaders()
+        ExportButton.Enabled = False
+
+        ' Follow readers that are plugged in or taken out while the app runs.
+        _readerMonitor = New ReaderMonitor()
+        AddHandler _readerMonitor.ReadersChanged, AddressOf ReaderMonitor_ReadersChanged
+        _readerMonitor.Start()
     End Sub
 
     Private Sub IdentityReadForm_FormClosing(sender As Object, e As FormClosingEventArgs) Handles Me.FormClosing
+        If _readerMonitor IsNot Nothing Then
+            RemoveHandler _readerMonitor.ReadersChanged, AddressOf ReaderMonitor_ReadersChanged
+            _readerMonitor.Dispose()
+            _readerMonitor = Nothing
+        End If
         StopMonitor()
+    End Sub
+
+    Private Sub ReaderMonitor_ReadersChanged(sender As Object, readers As IReadOnlyList(Of String))
+        AppLog.Write($"Readers changed: {readers.Count} reader(s)")
+        SetReaders(readers)
     End Sub
 
     Private Sub OpenLog(sender As Object, e As LinkLabelLinkClickedEventArgs)
@@ -45,18 +67,41 @@ Public Class IdentityReadForm
 
     Private Sub LoadReaders()
         Try
-            Dim readers = CardReader.EnumSmartCardReaders()
-            For Each foundReader In readers
-                AppLog.Write($"  reader: {foundReader}")
-            Next
-            ReadersCombo.Items.Clear()
-            ReadersCombo.Items.AddRange(readers.ToArray())
-            If readers.Any() Then
-                ReadersCombo.SelectedIndex = 0
-            End If
+            SetReaders(CardReader.EnumSmartCardReaders())
         Catch ex As Exception
             ShowError("Load readers", ex)
         End Try
+    End Sub
+
+    ''' <summary>
+    '''     Fills the reader list and keeps the selected reader when it is still there. The card monitor only starts
+    '''     again when the selected reader changes, so a card in the reader is not read twice.
+    ''' </summary>
+    Private Sub SetReaders(readers As IEnumerable(Of String))
+        Dim list = readers.ToList()
+        For Each foundReader In list
+            AppLog.Write($"  reader: {foundReader}")
+        Next
+        Dim previous = ReadersCombo.Text
+        _updatingReaders = True
+        Try
+            ReadersCombo.Items.Clear()
+            ReadersCombo.Items.AddRange(list.Cast(Of Object)().ToArray())
+            If list.Contains(previous) Then
+                ReadersCombo.SelectedItem = previous
+            ElseIf list.Any() Then
+                ReadersCombo.SelectedIndex = 0
+            Else
+                ReadersCombo.Text = ""
+            End If
+        Finally
+            _updatingReaders = False
+        End Try
+
+        If ReadersCombo.Text <> previous OrElse _monitor Is Nothing Then
+            If Not list.Contains(previous) AndAlso previous <> "" Then ClearCard() ' its reader is gone
+            RestartMonitor()
+        End If
     End Sub
 
     Private Async Sub LoadIdentityButton_Click(sender As Object, e As EventArgs) Handles LoadIdentityButton.Click
@@ -78,7 +123,7 @@ Public Class IdentityReadForm
         UseWaitCursor = True
         Try
             ' Reading the card (with photo) takes a few seconds: do it in the background so the window stays responsive.
-            Dim identity = Await Task.Run(Function() New CardReader(readerName).ReadIdentity())
+            Dim identity = Await New CardReader(readerName).ReadIdentityAsync()
             If identity Is Nothing Then
                 AppLog.Write("ReadIdentity returned nothing (see the EID lines above for the reason)")
                 If showWarnings Then
@@ -88,6 +133,8 @@ Public Class IdentityReadForm
                 Return
             End If
 
+            _identity = identity
+            ExportButton.Enabled = True
             IdentityBindingSource.DataSource = identity
             AddressBindingSource.DataSource = identity.Address
             AppLog.Write($"Identity shown, address: {If(identity.Address Is Nothing, "missing", "ok")}, " &
@@ -120,6 +167,7 @@ Public Class IdentityReadForm
     End Sub
 
     Private Sub ReadersCombo_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ReadersCombo.SelectedIndexChanged
+        If _updatingReaders Then Return
         RestartMonitor()
     End Sub
 
@@ -154,6 +202,8 @@ Public Class IdentityReadForm
 
     ''' <summary>Empties all fields, so no personal data stays on screen once the card is out.</summary>
     Private Sub ClearCard()
+        _identity = Nothing
+        ExportButton.Enabled = False
         IdentityBindingSource.DataSource = GetType(Identity)
         AddressBindingSource.DataSource = GetType(Address)
         PhotoPictureBox.Image?.Dispose()
@@ -174,7 +224,7 @@ Public Class IdentityReadForm
         UseWaitCursor = True
         Try
             ' No PIN is sent; the library picks a command that does not lower the counter (see EidReader.ReadPinStatus).
-            Dim status = Await Task.Run(Function() New CardReader(readerName).ReadPinStatus())
+            Dim status = Await New CardReader(readerName).ReadPinStatusAsync()
             If status Is Nothing Then
                 MessageBox.Show("Could not read the card." & vbCrLf & vbCrLf & "Details in the log: " & AppLog.FilePath,
                                 "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -198,6 +248,7 @@ Public Class IdentityReadForm
         CardDetailsList.BeginUpdate()
         Try
             CardDetailsList.Items.Clear()
+            ShowValidity(identity)
             SetDetail("Third name initial", identity.ThirdFirstNameInitial)
             SetDetail("Noble condition", identity.NobleCondition)
             SetDetail("Document type", identity.DocumentTypeText)
@@ -244,7 +295,7 @@ Public Class IdentityReadForm
         CertificatesButton.Enabled = False
         UseWaitCursor = True
         Try
-            Dim certificates = Await Task.Run(Function() New CardReader(readerName).ReadCertificates())
+            Dim certificates = Await New CardReader(readerName).ReadCertificatesAsync()
             If certificates Is Nothing Then
                 MessageBox.Show("Could not read the card." & vbCrLf & vbCrLf & "Details in the log: " & AppLog.FilePath,
                                 "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -316,6 +367,69 @@ Public Class IdentityReadForm
         If signature.IdentityValid Is Nothing Then Return SystemColors.GrayText
         Return If(signature.IdentityValid = True AndAlso signature.AddressValid = True, Drawing.Color.Green, Drawing.Color.Red)
     End Function
+
+    ''' <summary>The end of validity, orange in the last <see cref="ExpiryWarningDays" /> days and red once expired.</summary>
+    Private Sub ShowValidity(identity As Identity)
+        If identity.ValidUntil Is Nothing Then
+            SetDetail("Valid until", identity.ValidityDateEnd)
+            Return
+        End If
+        Dim validUntil = identity.ValidUntil.Value
+        Dim daysLeft = (validUntil - Date.Today).Days
+        If identity.IsExpired Then
+            SetDetail("Valid until", $"{validUntil:d}: EXPIRED", Drawing.Color.Red)
+            AppLog.Write("Card is expired")
+        ElseIf daysLeft <= ExpiryWarningDays Then
+            SetDetail("Valid until", $"{validUntil:d}: expires in {daysLeft} day{If(daysLeft = 1, "", "s")}", Drawing.Color.DarkOrange)
+            AppLog.Write($"Card expires within {ExpiryWarningDays} days")
+        Else
+            SetDetail("Valid until", $"{validUntil:d}")
+        End If
+    End Sub
+
+    Private Sub ExportButton_Click(sender As Object, e As EventArgs) Handles ExportButton.Click
+        If _identity Is Nothing Then Return
+        Dim menu As New ContextMenuStrip()
+        Dim photoItem = menu.Items.Add("Photo (JPEG)...", Nothing, Sub() ExportPhoto())
+        photoItem.Enabled = _identity.Photo IsNot Nothing
+        menu.Items.Add("Data (JSON)...", Nothing, Sub() ExportText("JSON file|*.json", "json", IdentityExport.ToJson(_identity)))
+        menu.Items.Add("Contact (vCard)...", Nothing, Sub() ExportText("vCard|*.vcf", "vcf", IdentityExport.ToVCard(_identity)))
+        AddHandler menu.Closed, Sub() BeginInvoke(Sub() menu.Dispose())
+        menu.Show(ExportButton, New Point(0, ExportButton.Height))
+    End Sub
+
+    Private Function AskFileName(filter As String, extension As String) As String
+        Using dialog As New SaveFileDialog With {
+            .Filter = filter,
+            .DefaultExt = extension,
+            .FileName = $"{_identity.Surname} {_identity.FirstName}".Trim() & "." & extension
+        }
+            Return If(dialog.ShowDialog(Me) = DialogResult.OK, dialog.FileName, Nothing)
+        End Using
+    End Function
+
+    Private Sub ExportPhoto()
+        Dim fileName = AskFileName("JPEG picture|*.jpg", "jpg")
+        If fileName Is Nothing Then Return
+        Try
+            ' The photo on the card is already a JPEG: write it as it is.
+            IO.File.WriteAllBytes(fileName, _identity.Photo)
+            AppLog.Write("Photo exported")
+        Catch ex As Exception
+            ShowError("Export photo", ex)
+        End Try
+    End Sub
+
+    Private Sub ExportText(filter As String, extension As String, text As String)
+        Dim fileName = AskFileName(filter, extension)
+        If fileName Is Nothing Then Return
+        Try
+            IO.File.WriteAllText(fileName, text, New Text.UTF8Encoding(False))
+            AppLog.Write($"Exported as {extension}")
+        Catch ex As Exception
+            ShowError($"Export {extension}", ex)
+        End Try
+    End Sub
 
     ''' <summary>Column widths in the designer do not follow the DPI: size them to their content (-1) and the rest (-2).</summary>
     Private Sub FitDetailColumns()

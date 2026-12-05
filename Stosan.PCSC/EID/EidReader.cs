@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Stosan.Smartcard.EID
 {
@@ -31,6 +33,38 @@ namespace Stosan.Smartcard.EID
 
         public Identity ReadIdentity(bool includePhoto)
         {
+            return ReadIdentityCore(includePhoto, CancellationToken.None);
+        }
+
+        /// <summary>
+        ///     <see cref="ReadIdentity(bool)" /> on a background thread. Cancelling stops between two files; a command that
+        ///     is on its way to the card is finished first.
+        /// </summary>
+        public Task<Identity> ReadIdentityAsync(bool includePhoto = true, CancellationToken cancellationToken = default)
+        {
+            return Task.Run(() => ReadIdentityCore(includePhoto, cancellationToken), cancellationToken);
+        }
+
+        /// <summary><see cref="ReadCardInfo" /> on a background thread.</summary>
+        public Task<CardInfo> ReadCardInfoAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.Run(() => ReadCardInfo(), cancellationToken);
+        }
+
+        /// <summary><see cref="ReadPinStatus" /> on a background thread.</summary>
+        public Task<PinStatus> ReadPinStatusAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.Run(() => ReadPinStatus(), cancellationToken);
+        }
+
+        /// <summary><see cref="ReadCertificates" /> on a background thread. Cancelling stops between two certificates.</summary>
+        public Task<EidCertificates> ReadCertificatesAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.Run(() => ReadCertificatesCore(cancellationToken), cancellationToken);
+        }
+
+        private Identity ReadIdentityCore(bool includePhoto, CancellationToken token)
+        {
             SmartcardTrace.Write($"EID: ReadIdentity(reader: {_ReaderName}, includePhoto: {includePhoto})");
             var stopwatch = Stopwatch.StartNew();
             var reader = new SmartcardReader();
@@ -43,7 +77,7 @@ namespace Stosan.Smartcard.EID
                 var selectIdentityCmd = new CmdApdu(new byte[]
                     {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, 0xDF, 0x01, 0x40, 0x31});
 
-                var extractIdentity = ReadFileWithRetry(reader, selectIdentityCmd, "identity (DF01/4031)");
+                var extractIdentity = ReadFileWithRetry(reader, selectIdentityCmd, "identity (DF01/4031)", token);
                 if (extractIdentity == null) return null;
                 result = Identity.Parse(extractIdentity);
                 result.Card = cardInfo;
@@ -51,7 +85,7 @@ namespace Stosan.Smartcard.EID
 
                 var selectAddressCmd = new CmdApdu(new byte[]
                     {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, 0xDF, 0x01, 0x40, 0x33});
-                var extractAddress = ReadFileWithRetry(reader, selectAddressCmd, "address (DF01/4033)");
+                var extractAddress = ReadFileWithRetry(reader, selectAddressCmd, "address (DF01/4033)", token);
                 if (extractAddress != null)
                 {
                     result.Address = Address.Parse(extractAddress);
@@ -62,7 +96,7 @@ namespace Stosan.Smartcard.EID
                 {
                     var selectPhotoApdu = new CmdApdu(new byte[]
                         {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, 0xDF, 0x01, 0x40, 0x35});
-                    result.Photo = ReadFileWithRetry(reader, selectPhotoApdu, "photo (DF01/4035)");
+                    result.Photo = ReadFileWithRetry(reader, selectPhotoApdu, "photo (DF01/4035)", token);
                     result.PhotoVerified = Identity.CheckPhoto(result.Photo, result.PhotoHash);
                     SmartcardTrace.Write(result.PhotoVerified == null
                         ? "EID: photo not checked (no photo or no hash)"
@@ -71,13 +105,18 @@ namespace Stosan.Smartcard.EID
                 }
 
                 // The National Register signed the identity and address files: check that offline.
-                var identitySignature = ReadFileWithRetry(reader, SelectPath(0xDF01, 0x4032), "identity signature (DF01/4032)");
-                var addressSignature = ReadFileWithRetry(reader, SelectPath(0xDF01, 0x4034), "address signature (DF01/4034)");
+                var identitySignature = ReadFileWithRetry(reader, SelectPath(0xDF01, 0x4032), "identity signature (DF01/4032)", token);
+                var addressSignature = ReadFileWithRetry(reader, SelectPath(0xDF01, 0x4034), "address signature (DF01/4034)", token);
                 var certificates = new EidCertificates();
-                ReadCertificate(reader, certificates, 0x503C);
-                ReadCertificate(reader, certificates, 0x503B);
+                ReadCertificate(reader, certificates, 0x503C, token);
+                ReadCertificate(reader, certificates, 0x503B, token);
                 result.Signature = RrnSignatureCheck.Check(extractIdentity, identitySignature, extractAddress, addressSignature, certificates);
                 SmartcardTrace.Write($"EID: {result.Signature.ToTraceString()}");
+            }
+            catch (OperationCanceledException)
+            {
+                SmartcardTrace.Write($"EID: cancelled after {stopwatch.ElapsedMilliseconds} ms");
+                throw;
             }
             catch (Exception ex)
             {
@@ -169,6 +208,11 @@ namespace Stosan.Smartcard.EID
         /// </summary>
         public EidCertificates ReadCertificates()
         {
+            return ReadCertificatesCore(CancellationToken.None);
+        }
+
+        private EidCertificates ReadCertificatesCore(CancellationToken token)
+        {
             SmartcardTrace.Write($"EID: ReadCertificates(reader: {_ReaderName})");
             var reader = new SmartcardReader();
             try
@@ -176,7 +220,7 @@ namespace Stosan.Smartcard.EID
                 if (ConnectToEid(reader) == null) return null;
                 var certificates = new EidCertificates();
                 foreach (var (file, _) in EidCertificates.Files)
-                    ReadCertificate(reader, certificates, file);
+                    ReadCertificate(reader, certificates, file, token);
                 return certificates;
             }
             finally
@@ -185,10 +229,10 @@ namespace Stosan.Smartcard.EID
             }
         }
 
-        private void ReadCertificate(SmartcardReader reader, EidCertificates certificates, ushort file)
+        private void ReadCertificate(SmartcardReader reader, EidCertificates certificates, ushort file, CancellationToken token)
         {
             var name = Array.Find(EidCertificates.Files, f => f.File == file).Name;
-            var data = ReadFileWithRetry(reader, SelectPath(0xDF00, file), $"{name} certificate (DF00/{file:X4})");
+            var data = ReadFileWithRetry(reader, SelectPath(0xDF00, file), $"{name} certificate (DF00/{file:X4})", token);
             try
             {
                 var certificate = EidCertificates.Parse(data);
@@ -211,10 +255,11 @@ namespace Stosan.Smartcard.EID
         ///     Some readers now and then fail a transmit with an I/O error (0x45D) in the middle of a long read.
         ///     Then connect again and read the whole file once more (at most 3 tries).
         /// </summary>
-        private byte[] ReadFileWithRetry(SmartcardReader reader, CmdApdu selectCmd, string fileName)
+        private byte[] ReadFileWithRetry(SmartcardReader reader, CmdApdu selectCmd, string fileName, CancellationToken token)
         {
             for (var attempt = 1; ; attempt++)
             {
+                token.ThrowIfCancellationRequested();
                 try
                 {
                     return ReadFile(reader, selectCmd, fileName);

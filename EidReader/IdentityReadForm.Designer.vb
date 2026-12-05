@@ -69,6 +69,7 @@ Partial Class IdentityReadForm
         Me.PinStatusButton = New System.Windows.Forms.Button()
         Me.CertificatesButton = New System.Windows.Forms.Button()
         Me.AutoReadCheckBox = New System.Windows.Forms.CheckBox()
+        Me.ExportButton = New System.Windows.Forms.Button()
         Me.CardGroupBox.SuspendLayout()
         CType(Me.IdentityBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.AddressBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -454,6 +455,15 @@ Partial Class IdentityReadForm
         Me.AutoReadCheckBox.Text = "Read automatically on card insert"
         Me.AutoReadCheckBox.UseVisualStyleBackColor = True
         '
+        'ExportButton
+        '
+        Me.ExportButton.Location = New System.Drawing.Point(424, 48)
+        Me.ExportButton.Name = "ExportButton"
+        Me.ExportButton.Size = New System.Drawing.Size(96, 23)
+        Me.ExportButton.TabIndex = 37
+        Me.ExportButton.Text = "Export..."
+        Me.ExportButton.UseVisualStyleBackColor = True
+        '
         'IdentityReadForm
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
@@ -461,6 +471,7 @@ Partial Class IdentityReadForm
         Me.ClientSize = New System.Drawing.Size(884, 511)
         Me.Controls.Add(Me.CardGroupBox)
         Me.Controls.Add(Me.AutoReadCheckBox)
+        Me.Controls.Add(Me.ExportButton)
         Me.Controls.Add(Me.Label17)
         Me.Controls.Add(Me.PhotoPictureBox)
         Me.Controls.Add(Me.LoadIdentityButton)
@@ -554,4 +565,5 @@ End Sub
     Friend WithEvents PinStatusButton As Button
     Friend WithEvents CertificatesButton As Button
     Friend WithEvents AutoReadCheckBox As CheckBox
+    Friend WithEvents ExportButton As Button
 End Class

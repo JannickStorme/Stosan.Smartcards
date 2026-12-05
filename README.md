@@ -53,7 +53,13 @@ Console.WriteLine($"Signed by the National Register: {identity.Signature.Identit
 Console.WriteLine($"Valid until {identity.ValidUntil:d}, expired: {identity.IsExpired}");
 ```
 
-Other calls on `EidReader`: `ReadCardInfo()`, `ReadPinStatus()` and `ReadCertificates()`.
+Other calls on `EidReader`: `ReadCardInfo()`, `ReadPinStatus()` and `ReadCertificates()`. Each has an
+`...Async` version with a `CancellationToken`, e.g. `await reader.ReadIdentityAsync()`; cancelling stops
+between two files.
+
+To save what was read: `IdentityExport.ToJson(identity)` (all fields, ISO dates) and
+`IdentityExport.ToVCard(identity)` (a vCard 3.0 contact with name, birthday, address and photo, without
+the national number). The photo itself is a JPEG in `identity.Photo`.
 
 To react when a card is inserted or removed:
 
@@ -66,14 +72,17 @@ monitor.CardRemoved += (s, reader) => { /* clear the screen */ };
 monitor.Start();
 ```
 
-Made on a WinForms thread, the monitor raises its events on that thread.
+`ReaderMonitor` does the same for readers: its `ReadersChanged` event fires when a reader is plugged in
+or taken out. Made on a WinForms thread, both monitors raise their events on that thread.
 
 ## The demo app
 
 `EidReader` reads the card as soon as it is inserted (it can be turned off) and clears the window
-when the card is removed. The Card panel shows the extra fields, the photo and signature checks,
-the card data, the PIN tries and the certificates; a certificate opens in the Windows certificate
-window.
+when the card is removed. The reader list follows readers that are plugged in or taken out. The Card
+panel shows the end of validity (orange in the last 90 days, red when expired), the extra fields, the
+photo and signature checks, the card data, the PIN tries and the certificates; a certificate opens in
+the Windows certificate window. "Export..." saves the photo (JPEG), the data (JSON) or a contact
+(vCard).
 
 ## Logging
 
