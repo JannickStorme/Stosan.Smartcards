@@ -89,8 +89,8 @@ Public Class IdentityReadForm
             End If
 
             IdentityBindingSource.DataSource = identity
-            AddressBindingSource.DataSource = identity.Addres
-            AppLog.Write($"Identity shown, address: {If(identity.Addres Is Nothing, "missing", "ok")}, " &
+            AddressBindingSource.DataSource = identity.Address
+            AppLog.Write($"Identity shown, address: {If(identity.Address Is Nothing, "missing", "ok")}, " &
                          $"photo: {If(identity.Photo Is Nothing, "missing", identity.Photo.Length & " bytes")}")
 
             PhotoPictureBox.Image?.Dispose()

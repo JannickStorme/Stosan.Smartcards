@@ -54,8 +54,8 @@ namespace Stosan.Smartcard.EID
                 var extractAddress = ReadFileWithRetry(reader, selectAddressCmd, "address (DF01/4033)");
                 if (extractAddress != null)
                 {
-                    result.Addres = Address.Parse(extractAddress);
-                    SmartcardTrace.Write($"EID: address parsed, empty fields: {string.Join(", ", result.Addres.EmptyFields()).OrNone()}");
+                    result.Address = Address.Parse(extractAddress);
+                    SmartcardTrace.Write($"EID: address parsed, empty fields: {string.Join(", ", result.Address.EmptyFields()).OrNone()}");
                 }
 
                 if (includePhoto)
@@ -246,6 +246,9 @@ namespace Stosan.Smartcard.EID
                 SmartcardTrace.Write("EID: no card in the reader");
                 return null;
             }
+
+            // Keep other applications (Windows, a browser with eID) off the card until we disconnect.
+            reader.WinSCard.BeginTransaction();
 
             var atr = reader.WinSCard.AtrString.Trim();
             var known = KnownAtrs.Any(a => atr.StartsWith(a, StringComparison.Ordinal));

@@ -12,6 +12,8 @@ All of this works without a PIN:
 
 - **Identity**: name, first names, birth date and place, nationality, national number, card
   number, validity, document type, special status and the other fields of the identity file.
+  The birth date (with its month in Dutch, French or German) and the validity are also given as
+  `DateTime` (`DateOfBirth`, `ValidFrom`, `ValidUntil`), with `IsExpired`.
 - **Address**: street, zip code, municipality.
 - **Photo** (JPEG), checked against the hash in the identity file (SHA-1, SHA-256 or SHA-384).
 - **National Register signatures**: the identity and address files are signed by the National
@@ -32,6 +34,7 @@ Leave that to the official software.
 | Folder | What |
 | --- | --- |
 | `Stosan.PCSC` | The library `Stosan.Smartcard` (C#, .NET 10 and .NET Standard 2.0): PC/SC, APDUs and the eID classes in `Stosan.Smartcard.EID` |
+| `Stosan.Smartcard.Tests` | Unit tests (xUnit) |
 | `EidReader` | A demo app (VB.NET, WinForms, .NET 10 and .NET Framework 4.8) that shows everything the library reads |
 | `Documentation` | Links to the official card documentation |
 
@@ -44,9 +47,10 @@ var readerName = EidReader.EnumSmartCardReaders()[0];
 var identity = new EidReader(readerName).ReadIdentity();
 if (identity == null) return; // no card, or not a Belgian eID
 
-Console.WriteLine($"{identity.FirstName} {identity.Surname}, {identity.Addres?.Municipality}");
+Console.WriteLine($"{identity.FirstName} {identity.Surname}, {identity.Address?.Municipality}");
 Console.WriteLine($"Photo matches hash: {identity.PhotoVerified}");
 Console.WriteLine($"Signed by the National Register: {identity.Signature.IdentityValid}");
+Console.WriteLine($"Valid until {identity.ValidUntil:d}, expired: {identity.IsExpired}");
 ```
 
 Other calls on `EidReader`: `ReadCardInfo()`, `ReadPinStatus()` and `ReadCertificates()`.
@@ -99,10 +103,16 @@ Needs the .NET 10 SDK and Windows.
 
 ```
 dotnet build Stosan.Smartcards.slnx
+dotnet test Stosan.Smartcard.Tests
 ```
 
-Some card readers now and then fail a transmit with an I/O error in the middle of a long read; the
-library then connects again and reads the file once more (at most three tries).
+The tests use made-up card files and certificates, no card or reader. They run on .NET 10 and on
+.NET Framework 4.8, so both builds of the library are tested.
+
+While it reads, the library holds a PC/SC transaction on the card, so other applications (Windows,
+a browser with eID) cannot send commands in between. Some card readers now and then fail a transmit
+with an I/O error in the middle of a long read; the library then connects again and reads the file
+once more (at most three tries).
 
 ## License
 

@@ -573,12 +573,47 @@ namespace Stosan.Smartcard
             _ConnectedReaderName = null;
             if (_Card == (IntPtr) 0)
                 return;
+            if (InTransaction)
+            {
+                // Release the card for other applications; a failure here does not matter, the disconnect follows.
+                WinscardWrapper.SCardEndTransaction(_Card, (uint) ScardDisconnect.Leave);
+                InTransaction = false;
+            }
             int ret = WinscardWrapper.SCardDisconnect(_Card, (uint) disposition);
             _Card = (IntPtr) 0;
             _ReaderStrings = null;
             if (ret != 0)
                 throw new SmartcardException(_Trace, "SCard.Disconnect", ret);
             Trace.WriteLineIf(_Trace, $"    SCard.Disconnect(SCARD_DISCONNECT.{disposition})...");
+        }
+
+        /// <summary>True between <see cref="BeginTransaction" /> and <see cref="EndTransaction" /> (or the disconnect).</summary>
+        public bool InTransaction { get; private set; }
+
+        /// <summary>
+        ///     Starts a transaction on the connected card: until <see cref="EndTransaction" /> or the disconnect, other
+        ///     applications cannot send commands in between (in shared mode they could select another file between our
+        ///     SELECT and READ BINARY). Waits while another application holds a transaction.
+        /// </summary>
+        public void BeginTransaction()
+        {
+            if (InTransaction) return;
+            int ret = WinscardWrapper.SCardBeginTransaction(_Card);
+            if (ret != 0)
+                throw new SmartcardException(_Trace, "SCard.BeginTransaction", ret);
+            InTransaction = true;
+            Trace.WriteLineIf(_Trace, "    SCard.BeginTransaction");
+        }
+
+        /// <summary>Ends the transaction; the card stays as it is (SCARD_LEAVE_CARD).</summary>
+        public void EndTransaction()
+        {
+            if (!InTransaction) return;
+            InTransaction = false;
+            int ret = WinscardWrapper.SCardEndTransaction(_Card, (uint) ScardDisconnect.Leave);
+            if (ret != 0)
+                throw new SmartcardException(_Trace, "SCard.EndTransaction", ret);
+            Trace.WriteLineIf(_Trace, "    SCard.EndTransaction");
         }
 
         /// <summary>

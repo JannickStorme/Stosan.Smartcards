@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -37,6 +39,18 @@ namespace Stosan.Smartcard.EID
 
         public string ValidityDateEnd { get; private set; }
 
+        /// <summary>First day the card is valid (<see cref="ValidityDateBegin" /> as a date), or null when unreadable.</summary>
+        public DateTime? ValidFrom => ParseCardDate(ValidityDateBegin);
+
+        /// <summary>Last day the card is valid (<see cref="ValidityDateEnd" /> as a date), or null when unreadable.</summary>
+        public DateTime? ValidUntil => ParseCardDate(ValidityDateEnd);
+
+        /// <summary>True when the last day of validity has passed.</summary>
+        public bool IsExpired => IsExpiredOn(DateTime.Today);
+
+        /// <summary>True when the card is no longer valid on <paramref name="date" /> (it is valid through <see cref="ValidUntil" />).</summary>
+        public bool IsExpiredOn(DateTime date) => ValidUntil.HasValue && date.Date > ValidUntil.Value;
+
         public string Municipality { get; private set; }
 
         public string NationalNumber { get; private set; }
@@ -49,7 +63,11 @@ namespace Stosan.Smartcard.EID
 
         public string BirthLocation { get; private set; }
 
+        /// <summary>Birth date as DD.MM.YYYY; as on the card when the month name is unknown.</summary>
         public string BirthDate { get; private set; }
+
+        /// <summary><see cref="BirthDate" /> as a date, or null when it is not a complete date.</summary>
+        public DateTime? DateOfBirth => ParseCardDate(BirthDate);
 
         public string Gender { get; private set; }
 
@@ -139,7 +157,12 @@ namespace Stosan.Smartcard.EID
             return Compat.FixedTimeEquals(actual, expectedHash);
         }
 
-        public Address Addres { get; internal set; }
+        public Address Address { get; internal set; }
+
+        /// <summary>Old name with a typo, kept so existing code keeps working.</summary>
+        [Obsolete("Use Address")]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public Address Addres => Address;
 
         public byte[] Photo { get; internal set; }
 
@@ -196,7 +219,8 @@ namespace Stosan.Smartcard.EID
                                 identity.BirthLocation = Encoding.UTF8.GetString(bytes);
                                 break;
                             case 0x0C:
-                                identity.BirthDate = TranslateBirthDate(Encoding.ASCII.GetString(bytes));
+                                // UTF-8: the German month March is "MÄR".
+                                identity.BirthDate = NormalizeBirthDate(Encoding.UTF8.GetString(bytes));
                                 break;
                             case 0x0D:
                                 identity.Gender = Encoding.ASCII.GetString(bytes);
@@ -245,10 +269,26 @@ namespace Stosan.Smartcard.EID
             return $"{Surname} {FirstName} ({Gender}) {Nationality},  Born in {BirthLocation} on {BirthDate}";
         }
 
-        private static string TranslateBirthDate(string date)
+        /// <summary>Parses DD.MM.YYYY, the format of the validity dates and of <see cref="BirthDate" />.</summary>
+        internal static DateTime? ParseCardDate(string text)
         {
-            var parts = date.Split(' ').Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
-            if (parts.Count() != 3) return date;
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            return DateTime.TryParseExact(text.Trim(), "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                ? date
+                : (DateTime?) null;
+        }
+
+        /// <summary>
+        ///     The card has "DD mmmm YYYY" (Dutch and French cards) or "DD.mmm.YYYY" (German cards), with the month in
+        ///     the language of the card ("ID and Address file contents" v5.0). Returns DD.MM.YYYY, or the text as it
+        ///     is when the month is unknown.
+        /// </summary>
+        internal static string NormalizeBirthDate(string date)
+        {
+            if (date == null) return string.Empty;
+            date = date.Trim();
+            var parts = date.Split(new[] {' ', '.'}, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 3) return date;
             var translation = new Dictionary<string, int>
             {
                 {"JAN", 1},
@@ -275,9 +315,8 @@ namespace Stosan.Smartcard.EID
                 {"MÄR", 3},
                 {"DEZ", 12}
             };
-            if (!translation.TryGetValue(parts[1], out var month)) return date;
-            var result = $"{parts[0]}.{month.ToString().PadLeft(2, '0')}.{parts[2]}";
-            return result;
+            if (!translation.TryGetValue(parts[1].ToUpperInvariant(), out var month)) return date;
+            return $"{parts[0].PadLeft(2, '0')}.{month:00}.{parts[2]}";
         }
     }
 }

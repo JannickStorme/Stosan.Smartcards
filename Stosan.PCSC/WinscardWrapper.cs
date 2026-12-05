@@ -102,6 +102,17 @@ namespace Stosan.Smartcard
         [DllImport("WinScard.dll")]
         public static extern int SCardDisconnect(IntPtr hCard, uint dwDisposition);
 
+        /// <summary>
+        ///     Starts a transaction: until SCardEndTransaction, no other application can send commands to the card.
+        ///     Waits while another application holds a transaction.
+        /// </summary>
+        [DllImport("WinScard.dll")]
+        public static extern int SCardBeginTransaction(IntPtr hCard);
+
+        /// <summary>Ends a transaction started with SCardBeginTransaction.</summary>
+        [DllImport("WinScard.dll")]
+        public static extern int SCardEndTransaction(IntPtr hCard, uint dwDisposition);
+
 
         /// <summary>
         ///     The SCardReconnect function reestablishes an existing connection between the calling application and
