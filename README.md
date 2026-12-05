@@ -6,6 +6,13 @@ The library talks to the card directly through PC/SC (`winscard.dll`, part of Wi
 APDU commands. Nothing has to be installed besides a card reader: no eID software, no 32-bit
 DLLs, no PKCS#11 module.
 
+**Remote Desktop and terminal servers.** Because the library only uses the PC/SC API, it also works
+in a Remote Desktop (RDP) or terminal server session: Windows redirects the smart card API to the card
+reader on the user's own PC, so nothing has to be installed on the server. That is why it was written:
+the eID middleware of the time did not work on a terminal server. The original version was used that
+way. The newer parts have not been tested over RDP yet; if the reader monitor misses a redirected
+reader, the demo app's "Load readers" button lists it.
+
 ## What it reads
 
 All of this works without a PIN:
@@ -126,7 +133,8 @@ little, connects again and reads the file once more (at most five tries).
 ## History
 
 This is an old project: I wrote it around 2015 for .NET Framework, when there was no .NET library
-to be found that read the eID without the middleware. In 2026 it was modernised with the help of
+to be found that read the eID without the middleware, and the middleware did not work on our
+terminal server. In 2026 it was modernised with the help of
 [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant: ported to .NET 10
 and .NET Standard 2.0, cleaned up, and extended with the card data, PIN tries, certificates,
 National Register signature checks, automatic reading, export and unit tests.
