@@ -58,7 +58,7 @@ namespace Stosan.Smartcard
 
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="PCSC" /> class.
+        ///     Initializes a new instance of the <see cref="WinSCard" /> class.
         /// </summary>
         public WinSCard()
         {

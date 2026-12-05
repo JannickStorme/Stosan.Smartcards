@@ -47,6 +47,12 @@ Leave that to the official software.
 
 ## Using the library
 
+Install the NuGet package:
+
+```
+dotnet add package Stosan.Smartcard
+```
+
 ```csharp
 using Stosan.Smartcard.EID;
 
@@ -141,5 +147,5 @@ National Register signature checks, automatic reading, export and unit tests.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The PC/SC layer is based on the smartcard library of Gerhard H. Schalk
+MIT, see [LICENSE](https://github.com/JannickStorme/Stosan.Smartcards/blob/main/LICENSE). The PC/SC layer is based on the smartcard library of Gerhard H. Schalk
 and stays under his BSD license; LICENSE lists the files it covers.
