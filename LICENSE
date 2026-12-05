@@ -14,6 +14,9 @@ distributed under his license, reproduced in full below:
     Stosan.PCSC/WinSCard.cs
     Stosan.PCSC/WinscardWrapper.cs
 
+Stosan.PCSC/Apdu/ and Stosan.PCSC/Hex/ have no header, but are probably from
+the same library; they are treated as covered by the same license.
+
 Binaries built from this repository (Stosan.Smartcard.dll, EidReader.exe)
 contain this code: whoever passes them on must include this file.
 
