@@ -79,6 +79,9 @@ namespace Stosan.Smartcard.EID
         /// <summary>Applet version, life cycle and so on, from the GET CARD DATA command.</summary>
         public CardInfo Card { get; internal set; }
 
+        /// <summary>The check of the National Register's signatures on the identity and address files (null: not read).</summary>
+        public RrnSignatureCheck Signature { get; internal set; }
+
         /// <summary>Meaning of <see cref="DocumentType" />, from "ID and Address file contents" v5.0 (2023).</summary>
         public string DocumentTypeText
         {

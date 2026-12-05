@@ -67,6 +67,8 @@ Partial Class IdentityReadForm
         Me.FieldColumn = New System.Windows.Forms.ColumnHeader()
         Me.ValueColumn = New System.Windows.Forms.ColumnHeader()
         Me.PinStatusButton = New System.Windows.Forms.Button()
+        Me.CertificatesButton = New System.Windows.Forms.Button()
+        Me.AutoReadCheckBox = New System.Windows.Forms.CheckBox()
         Me.CardGroupBox.SuspendLayout()
         CType(Me.IdentityBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.AddressBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -392,6 +394,7 @@ Partial Class IdentityReadForm
         '
         Me.CardGroupBox.Controls.Add(Me.CardDetailsList)
         Me.CardGroupBox.Controls.Add(Me.PinStatusButton)
+        Me.CardGroupBox.Controls.Add(Me.CertificatesButton)
         Me.CardGroupBox.Location = New System.Drawing.Point(576, 80)
         Me.CardGroupBox.Name = "CardGroupBox"
         Me.CardGroupBox.Size = New System.Drawing.Size(296, 416)
@@ -430,12 +433,34 @@ Partial Class IdentityReadForm
         Me.PinStatusButton.Text = "Check PIN tries"
         Me.PinStatusButton.UseVisualStyleBackColor = True
         '
+        'CertificatesButton
+        '
+        Me.CertificatesButton.Location = New System.Drawing.Point(136, 380)
+        Me.CertificatesButton.Name = "CertificatesButton"
+        Me.CertificatesButton.Size = New System.Drawing.Size(120, 23)
+        Me.CertificatesButton.TabIndex = 2
+        Me.CertificatesButton.Text = "Certificates..."
+        Me.CertificatesButton.UseVisualStyleBackColor = True
+        '
+        'AutoReadCheckBox
+        '
+        Me.AutoReadCheckBox.AutoSize = True
+        Me.AutoReadCheckBox.Checked = True
+        Me.AutoReadCheckBox.CheckState = System.Windows.Forms.CheckState.Checked
+        Me.AutoReadCheckBox.Location = New System.Drawing.Point(216, 52)
+        Me.AutoReadCheckBox.Name = "AutoReadCheckBox"
+        Me.AutoReadCheckBox.Size = New System.Drawing.Size(196, 17)
+        Me.AutoReadCheckBox.TabIndex = 34
+        Me.AutoReadCheckBox.Text = "Read automatically on card insert"
+        Me.AutoReadCheckBox.UseVisualStyleBackColor = True
+        '
         'IdentityReadForm
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.ClientSize = New System.Drawing.Size(884, 511)
         Me.Controls.Add(Me.CardGroupBox)
+        Me.Controls.Add(Me.AutoReadCheckBox)
         Me.Controls.Add(Me.Label17)
         Me.Controls.Add(Me.PhotoPictureBox)
         Me.Controls.Add(Me.LoadIdentityButton)
@@ -527,4 +552,6 @@ End Sub
     Friend WithEvents FieldColumn As ColumnHeader
     Friend WithEvents ValueColumn As ColumnHeader
     Friend WithEvents PinStatusButton As Button
+    Friend WithEvents CertificatesButton As Button
+    Friend WithEvents AutoReadCheckBox As CheckBox
 End Class

@@ -1,8 +1,15 @@
 ﻿' "EidReader" is also the name of this app's namespace, hence the alias.
 Imports CardReader = Stosan.Smartcard.EID.EidReader
 Imports Stosan.Smartcard.EID
+Imports System.Runtime.InteropServices
+Imports System.Security.Cryptography.X509Certificates
+Imports Stosan.Smartcard
 
 Public Class IdentityReadForm
+
+    Private _monitor As CardMonitor
+    Private _reading As Boolean
+    Private _certificates As EidCertificates
 
     Private Sub IdentityReadForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         ' A link to the log file, bottom left (made here instead of in the designer to keep the form file as it was).
@@ -14,6 +21,13 @@ Public Class IdentityReadForm
         openLogLink.Location = New Point(12, ClientSize.Height - openLogLink.PreferredHeight - 10)
         AddHandler openLogLink.LinkClicked, AddressOf OpenLog
         Controls.Add(openLogLink)
+
+        ' Fill the reader list right away, so automatic reading can start without a click.
+        LoadReaders()
+    End Sub
+
+    Private Sub IdentityReadForm_FormClosing(sender As Object, e As FormClosingEventArgs) Handles Me.FormClosing
+        StopMonitor()
     End Sub
 
     Private Sub OpenLog(sender As Object, e As LinkLabelLinkClickedEventArgs)
@@ -26,6 +40,10 @@ Public Class IdentityReadForm
 
     Private Sub LoadReadersButton_Click(sender As Object, e As EventArgs) Handles LoadReadersButton.Click
         AppLog.Write("Load readers clicked")
+        LoadReaders()
+    End Sub
+
+    Private Sub LoadReaders()
         Try
             Dim readers = CardReader.EnumSmartCardReaders()
             For Each foundReader In readers
@@ -48,8 +66,14 @@ Public Class IdentityReadForm
             Return
         End If
 
-        Dim readerName = ReadersCombo.Text
-        AppLog.Write($"Load identity clicked, reader: {readerName}")
+        AppLog.Write($"Load identity clicked, reader: {ReadersCombo.Text}")
+        Await ReadCardAsync(ReadersCombo.Text, showWarnings:=True)
+    End Sub
+
+    ''' <summary>Reads identity, address, photo and the RRN signatures, and shows them.</summary>
+    Private Async Function ReadCardAsync(readerName As String, showWarnings As Boolean) As Task
+        If _reading Then Return
+        _reading = True
         LoadIdentityButton.Enabled = False
         UseWaitCursor = True
         Try
@@ -57,8 +81,10 @@ Public Class IdentityReadForm
             Dim identity = Await Task.Run(Function() New CardReader(readerName).ReadIdentity())
             If identity Is Nothing Then
                 AppLog.Write("ReadIdentity returned nothing (see the EID lines above for the reason)")
-                MessageBox.Show("Could not read EID." & vbCrLf & vbCrLf & "Details in the log: " & AppLog.FilePath,
-                                "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                If showWarnings Then
+                    MessageBox.Show("Could not read EID." & vbCrLf & vbCrLf & "Details in the log: " & AppLog.FilePath,
+                                    "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                End If
                 Return
             End If
 
@@ -79,11 +105,61 @@ Public Class IdentityReadForm
 
             ShowCardDetails(identity)
         Catch ex As Exception
-            ShowError("Load identity", ex)
+            ' A card pulled out halfway is no reason for a message box when reading automatically.
+            If showWarnings Then ShowError("Load identity", ex) Else AppLog.Write($"Automatic read failed: {ex.Message}")
         Finally
             UseWaitCursor = False
             LoadIdentityButton.Enabled = True
+            _reading = False
         End Try
+    End Function
+
+    Private Sub AutoReadCheckBox_CheckedChanged(sender As Object, e As EventArgs) Handles AutoReadCheckBox.CheckedChanged
+        AppLog.Write($"Automatic reading {If(AutoReadCheckBox.Checked, "on", "off")}")
+        RestartMonitor()
+    End Sub
+
+    Private Sub ReadersCombo_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ReadersCombo.SelectedIndexChanged
+        RestartMonitor()
+    End Sub
+
+    ''' <summary>Watches the selected reader when automatic reading is on.</summary>
+    Private Sub RestartMonitor()
+        StopMonitor()
+        If Not AutoReadCheckBox.Checked OrElse String.IsNullOrWhiteSpace(ReadersCombo.Text) Then Return
+        ' Made on the UI thread: the events then arrive on the UI thread too.
+        _monitor = New CardMonitor(ReadersCombo.Text)
+        AddHandler _monitor.CardInserted, AddressOf Monitor_CardInserted
+        AddHandler _monitor.CardRemoved, AddressOf Monitor_CardRemoved
+        _monitor.Start()
+    End Sub
+
+    Private Sub StopMonitor()
+        If _monitor Is Nothing Then Return
+        RemoveHandler _monitor.CardInserted, AddressOf Monitor_CardInserted
+        RemoveHandler _monitor.CardRemoved, AddressOf Monitor_CardRemoved
+        _monitor.Dispose()
+        _monitor = Nothing
+    End Sub
+
+    Private Async Sub Monitor_CardInserted(sender As Object, readerName As String)
+        AppLog.Write("Card inserted: reading automatically")
+        Await ReadCardAsync(readerName, showWarnings:=False)
+    End Sub
+
+    Private Sub Monitor_CardRemoved(sender As Object, readerName As String)
+        AppLog.Write("Card removed: clearing the window")
+        ClearCard()
+    End Sub
+
+    ''' <summary>Empties all fields, so no personal data stays on screen once the card is out.</summary>
+    Private Sub ClearCard()
+        IdentityBindingSource.DataSource = GetType(Identity)
+        AddressBindingSource.DataSource = GetType(Address)
+        PhotoPictureBox.Image?.Dispose()
+        PhotoPictureBox.Image = Nothing
+        CardDetailsList.Items.Clear()
+        DisposeCertificates()
     End Sub
 
     Private Async Sub PinStatusButton_Click(sender As Object, e As EventArgs) Handles PinStatusButton.Click
@@ -135,6 +211,13 @@ Public Class IdentityReadForm
                 SetDetail("Photo check", $"DOES NOT MATCH ({HashName(identity.PhotoHash)})", Drawing.Color.Red)
             End If
 
+            Dim signature = identity.Signature
+            If signature IsNot Nothing Then
+                SetDetail("RRN signature", SignatureText(signature), SignatureColor(signature))
+                SetDetail("RRN certificate", signature.ChainText,
+                          If(signature.ChainValid = True, Drawing.Color.Green, Drawing.Color.Red))
+            End If
+
             Dim card = identity.Card
             If card IsNot Nothing Then
                 SetDetail("Applet version", card.AppletVersionText)
@@ -149,6 +232,90 @@ Public Class IdentityReadForm
         End Try
         FitDetailColumns()
     End Sub
+
+    Private Async Sub CertificatesButton_Click(sender As Object, e As EventArgs) Handles CertificatesButton.Click
+        If String.IsNullOrWhiteSpace(ReadersCombo.Text) Then
+            MessageBox.Show("Please select the reader first", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
+
+        Dim readerName = ReadersCombo.Text
+        AppLog.Write($"Certificates clicked, reader: {readerName}")
+        CertificatesButton.Enabled = False
+        UseWaitCursor = True
+        Try
+            Dim certificates = Await Task.Run(Function() New CardReader(readerName).ReadCertificates())
+            If certificates Is Nothing Then
+                MessageBox.Show("Could not read the card." & vbCrLf & vbCrLf & "Details in the log: " & AppLog.FilePath,
+                                "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Return
+            End If
+            DisposeCertificates()
+            _certificates = certificates
+
+            ' One row per certificate with its validity, and a menu to open it in the Windows certificate window.
+            Dim menu As New ContextMenuStrip()
+            For Each entry In certificates.All()
+                Dim certificate = entry.Certificate
+                If certificate Is Nothing Then
+                    SetDetail($"Cert: {entry.Name}", "not on the card", SystemColors.GrayText)
+                    Continue For
+                End If
+                Dim expired = certificate.NotAfter < Date.Now
+                SetDetail($"Cert: {entry.Name}", $"valid until {certificate.NotAfter:d}{If(expired, " (expired)", "")}",
+                          If(expired, Drawing.Color.Red, SystemColors.WindowText))
+                menu.Items.Add($"{entry.Name}...", Nothing, Sub() ShowCertificate(certificate))
+            Next
+            FitDetailColumns()
+            If menu.Items.Count > 0 Then
+                AddHandler menu.Closed, Sub() BeginInvoke(Sub() menu.Dispose())
+                menu.Show(CertificatesButton, New Point(0, CertificatesButton.Height))
+            End If
+        Catch ex As Exception
+            ShowError("Certificates", ex)
+        Finally
+            UseWaitCursor = False
+            CertificatesButton.Enabled = True
+        End Try
+    End Sub
+
+    Private Sub DisposeCertificates()
+        If _certificates Is Nothing Then Return
+        For Each entry In _certificates.All()
+            entry.Certificate?.Dispose()
+        Next
+        _certificates = Nothing
+    End Sub
+
+    ' The certificate window of Windows (X509Certificate2UI does not exist in .NET Core and later).
+    <DllImport("cryptui.dll", CharSet:=CharSet.Unicode, SetLastError:=True)>
+    Private Shared Function CryptUIDlgViewContext(dwContextType As Integer, pvContext As IntPtr, hwnd As IntPtr,
+                                                  pwszTitle As String, dwFlags As Integer, pvReserved As IntPtr) As Boolean
+    End Function
+
+    Private Sub ShowCertificate(certificate As X509Certificate2)
+        Const CERT_STORE_CERTIFICATE_CONTEXT = 1
+        If Not CryptUIDlgViewContext(CERT_STORE_CERTIFICATE_CONTEXT, certificate.Handle, Handle, Nothing, 0, IntPtr.Zero) Then
+            Dim errorCode = Marshal.GetLastWin32Error()
+            ' 1223 = ERROR_CANCELLED: the window was closed, that is fine.
+            If errorCode <> 1223 AndAlso errorCode <> 0 Then
+                AppLog.Write($"Certificate window failed: Win32 error {errorCode}")
+            End If
+        End If
+    End Sub
+
+    Private Shared Function SignatureText(signature As RrnSignatureCheck) As String
+        If signature.IdentityValid Is Nothing Then Return "not checked"
+        Dim identityOk = signature.IdentityValid = True
+        Dim addressOk = signature.AddressValid = True
+        If identityOk AndAlso addressOk Then Return $"OK, identity + address ({signature.Algorithm})"
+        Return $"identity {If(identityOk, "OK", "INVALID")}, address {If(addressOk, "OK", If(signature.AddressValid Is Nothing, "not checked", "INVALID"))}"
+    End Function
+
+    Private Shared Function SignatureColor(signature As RrnSignatureCheck) As Color
+        If signature.IdentityValid Is Nothing Then Return SystemColors.GrayText
+        Return If(signature.IdentityValid = True AndAlso signature.AddressValid = True, Drawing.Color.Green, Drawing.Color.Red)
+    End Function
 
     ''' <summary>Column widths in the designer do not follow the DPI: size them to their content (-1) and the rest (-2).</summary>
     Private Sub FitDetailColumns()

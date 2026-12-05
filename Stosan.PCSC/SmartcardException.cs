@@ -236,7 +236,8 @@ namespace Stosan.Smartcard
                 case ScardError.SCARD_S_SUCCESS:
                     break;
                 default:
-                    _Message += "";
+                    // Not a PC/SC code, e.g. 0x45D (ERROR_IO_DEVICE) from the reader driver: use the Windows text.
+                    _Message += new System.ComponentModel.Win32Exception(status).Message;
                     break;
             }
             Trace.WriteLineIf(enableTrace, functionName + " Error 0x" + status.ToString("X08") + ": " + _Message);

@@ -43,7 +43,7 @@ namespace Stosan.Smartcard.EID
                 var selectIdentityCmd = new CmdApdu(new byte[]
                     {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, 0xDF, 0x01, 0x40, 0x31});
 
-                var extractIdentity = ReadFile(reader, selectIdentityCmd, "identity (DF01/4031)");
+                var extractIdentity = ReadFileWithRetry(reader, selectIdentityCmd, "identity (DF01/4031)");
                 if (extractIdentity == null) return null;
                 result = Identity.Parse(extractIdentity);
                 result.Card = cardInfo;
@@ -51,7 +51,7 @@ namespace Stosan.Smartcard.EID
 
                 var selectAddressCmd = new CmdApdu(new byte[]
                     {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, 0xDF, 0x01, 0x40, 0x33});
-                var extractAddress = ReadFile(reader, selectAddressCmd, "address (DF01/4033)");
+                var extractAddress = ReadFileWithRetry(reader, selectAddressCmd, "address (DF01/4033)");
                 if (extractAddress != null)
                 {
                     result.Addres = Address.Parse(extractAddress);
@@ -62,13 +62,22 @@ namespace Stosan.Smartcard.EID
                 {
                     var selectPhotoApdu = new CmdApdu(new byte[]
                         {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, 0xDF, 0x01, 0x40, 0x35});
-                    result.Photo = ReadFile(reader, selectPhotoApdu, "photo (DF01/4035)");
+                    result.Photo = ReadFileWithRetry(reader, selectPhotoApdu, "photo (DF01/4035)");
                     result.PhotoVerified = Identity.CheckPhoto(result.Photo, result.PhotoHash);
                     SmartcardTrace.Write(result.PhotoVerified == null
                         ? "EID: photo not checked (no photo or no hash)"
                         : $"EID: photo {(result.PhotoVerified.Value ? "matches" : "DOES NOT MATCH")} the hash in the identity file " +
                           $"({(result.PhotoHash.Length == 20 ? "SHA-1" : result.PhotoHash.Length == 48 ? "SHA-384" : "SHA-256")})");
                 }
+
+                // The National Register signed the identity and address files: check that offline.
+                var identitySignature = ReadFileWithRetry(reader, SelectPath(0xDF01, 0x4032), "identity signature (DF01/4032)");
+                var addressSignature = ReadFileWithRetry(reader, SelectPath(0xDF01, 0x4034), "address signature (DF01/4034)");
+                var certificates = new EidCertificates();
+                ReadCertificate(reader, certificates, 0x503C);
+                ReadCertificate(reader, certificates, 0x503B);
+                result.Signature = RrnSignatureCheck.Check(extractIdentity, identitySignature, extractAddress, addressSignature, certificates);
+                SmartcardTrace.Write($"EID: {result.Signature.ToTraceString()}");
             }
             catch (Exception ex)
             {
@@ -154,6 +163,79 @@ namespace Stosan.Smartcard.EID
             }
         }
 
+        /// <summary>
+        ///     Reads the five certificates in DF00 (authentication, signature, CA, root CA, RRN). No PIN is needed.
+        ///     Returns null when there is no card or it is no Belgian eID.
+        /// </summary>
+        public EidCertificates ReadCertificates()
+        {
+            SmartcardTrace.Write($"EID: ReadCertificates(reader: {_ReaderName})");
+            var reader = new SmartcardReader();
+            try
+            {
+                if (ConnectToEid(reader) == null) return null;
+                var certificates = new EidCertificates();
+                foreach (var (file, _) in EidCertificates.Files)
+                    ReadCertificate(reader, certificates, file);
+                return certificates;
+            }
+            finally
+            {
+                reader.Disconnect();
+            }
+        }
+
+        private void ReadCertificate(SmartcardReader reader, EidCertificates certificates, ushort file)
+        {
+            var name = Array.Find(EidCertificates.Files, f => f.File == file).Name;
+            var data = ReadFileWithRetry(reader, SelectPath(0xDF00, file), $"{name} certificate (DF00/{file:X4})");
+            try
+            {
+                var certificate = EidCertificates.Parse(data);
+                certificates.Set(file, certificate);
+                // Only the length and key type: the subject of the two personal certificates holds the name and the
+                // national number, and their validity follows the card. The validity of the CA certificates is logged.
+                var personal = file == 0x5038 || file == 0x5039;
+                SmartcardTrace.Write(certificate == null
+                    ? $"EID: {name} certificate: file is empty"
+                    : $"EID: {name} certificate: {certificate.RawData.Length} bytes, {certificate.PublicKey.Oid.FriendlyName}" +
+                      (personal ? "" : $", valid {certificate.NotBefore:yyyy-MM-dd} to {certificate.NotAfter:yyyy-MM-dd}"));
+            }
+            catch (Exception ex)
+            {
+                SmartcardTrace.Write($"EID: {name} certificate could not be parsed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        ///     Some readers now and then fail a transmit with an I/O error (0x45D) in the middle of a long read.
+        ///     Then connect again and read the whole file once more (at most 3 tries).
+        /// </summary>
+        private byte[] ReadFileWithRetry(SmartcardReader reader, CmdApdu selectCmd, string fileName)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return ReadFile(reader, selectCmd, fileName);
+                }
+                catch (SmartcardException ex) when (attempt < 3)
+                {
+                    SmartcardTrace.Write($"EID: reading {fileName} failed (0x{ex.Status:X8} {ex.Message.Trim()}), " +
+                                         $"connecting again for try {attempt + 1} of 3");
+                    reader.Disconnect();
+                    if (ConnectToEid(reader) == null) throw;
+                }
+            }
+        }
+
+        /// <summary>SELECT by path from the MF: 3F00 / df / ef, no answer data (P2 = 0C).</summary>
+        private static CmdApdu SelectPath(ushort df, ushort ef)
+        {
+            return new CmdApdu(new byte[]
+                {0x00, 0xA4, 0x08, 0x0C, 0x06, 0x3F, 0x00, (byte) (df >> 8), (byte) df, (byte) (ef >> 8), (byte) ef});
+        }
+
         /// <summary>Connects, checks there is a card and asks GET CARD DATA. Null when it is no Belgian eID.</summary>
         private CardInfo ConnectToEid(SmartcardReader reader)
         {
@@ -219,6 +301,12 @@ namespace Stosan.Smartcard.EID
                         position += 256; // 256 max per read
                         continue;
                     default:
+                        // A file that is an exact multiple of 256 bytes long ends with "offset outside the file".
+                        if (respApdu.SW1SW2 == 0x6B00 && bytes.Count > 0)
+                        {
+                            SmartcardTrace.Write($"EID: read {fileName}: {bytes.Count} bytes");
+                            return bytes.ToArray();
+                        }
                         if (respApdu.SW1 != 0x6C || !respApdu.SW2.HasValue)
                         {
                             SmartcardTrace.Write($"EID: read {fileName} at offset {position} failed, SW1SW2: 0x{respApdu.SW1SW2:X04}");
