@@ -11,7 +11,7 @@
 
     <Company>Stosan</Company>
     <Product>Stosan.Smartcard</Product>
-    <Copyright>Copyright © Syx Automations Company 2015. PC/SC layer: Copyright (c) 2011, Gerhard H. Schalk (BSD license)</Copyright>
+    <Copyright>Copyright (c) 2013-2026 Jannick Storme (MIT license). PC/SC layer: Copyright (c) 2011, Gerhard H. Schalk (BSD license)</Copyright>
     <Version>2.0.0</Version>
   </PropertyGroup>
 

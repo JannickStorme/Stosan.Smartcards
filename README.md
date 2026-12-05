@@ -1,0 +1,108 @@
+# Stosan.Smartcards
+
+Read the Belgian electronic identity card (eID) from .NET, **without the eID middleware**.
+
+The library talks to the card directly through PC/SC (`winscard.dll`, part of Windows) with
+APDU commands. Nothing has to be installed besides a card reader: no eID software, no 32-bit
+DLLs, no PKCS#11 module.
+
+## Why
+
+I wrote this in 2013–2014. I needed to read eID cards from .NET, and at the time there was no
+.NET library to be found that did not go through the official middleware and its native DLLs.
+So I built one myself, on top of the PC/SC code that came with Gerhard H. Schalk's book on RFID,
+and worked out the rest from the card specifications of Fedict: selecting the files, reading them
+in blocks of 256 bytes, and parsing their TLV format.
+
+In 2026 it was moved from .NET Framework to .NET 10 and extended with the card data, PIN tries,
+certificates and signature checks below.
+
+## What it reads
+
+All of this works without a PIN:
+
+- **Identity**: name, first names, birth date and place, nationality, national number, card
+  number, validity, document type, special status and the other fields of the identity file.
+- **Address**: street, zip code, municipality.
+- **Photo** (JPEG), checked against the hash in the identity file (SHA-1, SHA-256 or SHA-384).
+- **National Register signatures**: the identity and address files are signed by the National
+  Register (RRN). The library checks both signatures offline with the RRN certificate on the card
+  (RSA or ECDSA), and checks that certificate against the Belgium Root CA.
+- **Certificates**: authentication, signature, Citizen CA, Root CA and RRN, as `X509Certificate2`.
+- **Card data**: applet version, life cycle, OS versions (GET CARD DATA).
+- **PIN tries left**, asked in a way that does not lower the counter (it depends on the applet
+  version; see `EidReader.ReadPinStatus`).
+
+The code follows the specifications for applets 1.1, 1.7 and 1.8; it has been tested on an
+applet 1.7 card. There is deliberately no code to verify or
+change the PIN, or to sign: three wrong PINs block the card, and a signature is legally binding.
+Leave that to the official software.
+
+## Projects
+
+| Folder | What |
+| --- | --- |
+| `Stosan.PCSC` | The library `Stosan.Smartcard` (C#, .NET 10): PC/SC, APDUs and the eID classes in `Stosan.Smartcard.EID` |
+| `EidReader` | A demo app (VB.NET, WinForms, .NET 10) that shows everything the library reads |
+| `Documentation` | Links to the official card documentation |
+
+## Using the library
+
+```csharp
+using Stosan.Smartcard.EID;
+
+var readerName = EidReader.EnumSmartCardReaders()[0];
+var identity = new EidReader(readerName).ReadIdentity();
+if (identity == null) return; // no card, or not a Belgian eID
+
+Console.WriteLine($"{identity.FirstName} {identity.Surname}, {identity.Addres?.Municipality}");
+Console.WriteLine($"Photo matches hash: {identity.PhotoVerified}");
+Console.WriteLine($"Signed by the National Register: {identity.Signature.IdentityValid}");
+```
+
+Other calls on `EidReader`: `ReadCardInfo()`, `ReadPinStatus()` and `ReadCertificates()`.
+
+To react when a card is inserted or removed:
+
+```csharp
+using Stosan.Smartcard;
+
+var monitor = new CardMonitor(readerName);
+monitor.CardInserted += (s, reader) => { /* read the card */ };
+monitor.CardRemoved += (s, reader) => { /* clear the screen */ };
+monitor.Start();
+```
+
+Made on a WinForms thread, the monitor raises its events on that thread.
+
+## The demo app
+
+`EidReader` reads the card as soon as it is inserted (it can be turned off) and clears the window
+when the card is removed. The Card panel shows the extra fields, the photo and signature checks,
+the card data, the PIN tries and the certificates; a certificate opens in the Windows certificate
+window.
+
+## Logging
+
+Set `SmartcardTrace.Enabled = true` to log every step through `System.Diagnostics.Trace`. Card data
+is left out: responses are logged as their length and status word only. Set
+`SmartcardTrace.IncludeCardData = true` to log the data too, for debugging.
+
+The demo app writes its log to `%LOCALAPPDATA%\Stosan\EidReader\eidreader.log` ("Open log" link,
+bottom left). Start it with `--trace-data` to include card data.
+
+## Building
+
+Needs the .NET 10 SDK and Windows.
+
+```
+dotnet build Stosan.Smartcards.slnx
+```
+
+Some card readers now and then fail a transmit with an I/O error in the middle of a long read; the
+library then connects again and reads the file once more (at most three tries).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The PC/SC layer is based on the smartcard library of Gerhard H. Schalk
+and stays under his BSD license; LICENSE lists the files it covers.
