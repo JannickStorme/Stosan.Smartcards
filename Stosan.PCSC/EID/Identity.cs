@@ -213,7 +213,8 @@ namespace Stosan.Smartcard.EID
                                 identity.ThirdFirstNameInitial = Encoding.UTF8.GetString(bytes);
                                 break;
                             case 0x0A:
-                                identity.Nationality = Encoding.ASCII.GetString(bytes);
+                                // UTF-8: a nationality can have accents, e.g. "Française".
+                                identity.Nationality = Encoding.UTF8.GetString(bytes);
                                 break;
                             case 0x0B:
                                 identity.BirthLocation = Encoding.UTF8.GetString(bytes);

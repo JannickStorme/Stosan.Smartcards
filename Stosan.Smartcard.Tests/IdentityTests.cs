@@ -35,8 +35,9 @@ namespace Stosan.Smartcard.Tests
         [Fact]
         public void Parse_KeepsUtf8Characters()
         {
-            var identity = Identity.Parse(Tlv((0x07, Utf8("Dupré-Müller")), (0x0B, Utf8("Liège"))));
+            var identity = Identity.Parse(Tlv((0x07, Utf8("Dupré-Müller")), (0x0A, Utf8("Française")), (0x0B, Utf8("Liège"))));
             Assert.Equal("Dupré-Müller", identity.Surname);
+            Assert.Equal("Française", identity.Nationality);
             Assert.Equal("Liège", identity.BirthLocation);
         }
 

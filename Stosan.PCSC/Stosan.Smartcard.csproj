@@ -27,7 +27,7 @@
     <!-- MIT for our code plus Schalk's BSD license for the PC/SC layer: both are in the LICENSE file. -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>2.0.1: no package dependencies any more on .NET Standard 2.0 (System.Memory dropped). 2.0.0: .NET 10 and .NET Standard 2.0; card data, PIN tries, certificates, National Register signature checks, CardMonitor and ReaderMonitor, async methods, export to JSON and vCard, PC/SC transactions and retries.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.1: no package dependencies any more on .NET Standard 2.0 (System.Memory dropped); the nationality is read as UTF-8, so accents are kept. 2.0.0: .NET 10 and .NET Standard 2.0; card data, PIN tries, certificates, National Register signature checks, CardMonitor and ReaderMonitor, async methods, export to JSON and vCard, PC/SC transactions and retries.</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Not every public member has an XML comment yet. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
