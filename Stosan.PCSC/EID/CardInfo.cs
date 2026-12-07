@@ -88,7 +88,7 @@ namespace Stosan.Smartcard.EID
 
             return new CardInfo
             {
-                SerialNumber = Compat.ToHex(data.AsSpan(0, 16).ToArray()),
+                SerialNumber = Compat.ToHex(Compat.FirstBytes(data, 16)),
                 ComponentCode = data[16],
                 OsNumber = data[17],
                 OsVersion = data[18],

@@ -118,7 +118,7 @@ namespace Stosan.Smartcard.EID
                     // The signature is as long as the key; the file may be longer.
                     var length = rsa.KeySize / 8;
                     if (signatureFile.Length < length) return false;
-                    var signature = signatureFile.AsSpan(0, length).ToArray();
+                    var signature = Compat.FirstBytes(signatureFile, length);
                     foreach (var hash in new[] {HashAlgorithmName.SHA256, HashAlgorithmName.SHA1, HashAlgorithmName.SHA384})
                     foreach (var data in variants)
                     {
@@ -141,7 +141,7 @@ namespace Stosan.Smartcard.EID
                     // ASN.1 DER signature, padded with zero bytes to the length of the file.
                     var length = EidCertificates.DerLength(signatureFile);
                     if (length == 0) return false;
-                    var signature = signatureFile.AsSpan(0, length).ToArray();
+                    var signature = Compat.FirstBytes(signatureFile, length);
                     foreach (var hash in new[] {HashAlgorithmName.SHA384, HashAlgorithmName.SHA256})
                     foreach (var data in variants)
                     {
@@ -168,11 +168,11 @@ namespace Stosan.Smartcard.EID
             using (var rsa = rrn.GetRSAPublicKey())
             {
                 if (rsa != null && signatureFile.Length > rsa.KeySize / 8)
-                    yield return signatureFile.AsSpan(0, rsa.KeySize / 8).ToArray();
+                    yield return Compat.FirstBytes(signatureFile, rsa.KeySize / 8);
             }
             var der = EidCertificates.DerLength(signatureFile);
             if (der > 0 && der < signatureFile.Length)
-                yield return signatureFile.AsSpan(0, der).ToArray();
+                yield return Compat.FirstBytes(signatureFile, der);
         }
 
         private static IEnumerable<byte[]> Variants(byte[] a, byte[] b)
@@ -185,7 +185,7 @@ namespace Stosan.Smartcard.EID
         {
             var end = data.Length;
             while (end > 0 && data[end - 1] == 0) end--;
-            return data.AsSpan(0, end).ToArray();
+            return Compat.FirstBytes(data, end);
         }
 
         internal string ToTraceString()

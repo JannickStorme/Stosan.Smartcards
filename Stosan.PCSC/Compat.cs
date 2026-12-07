@@ -20,6 +20,14 @@ namespace Stosan.Smartcard
 #endif
         }
 
+        /// <summary>A copy of the first <paramref name="length" /> bytes of <paramref name="data" />.</summary>
+        public static byte[] FirstBytes(byte[] data, int length)
+        {
+            var result = new byte[length];
+            Array.Copy(data, result, length);
+            return result;
+        }
+
         public static byte[] Hash(HashAlgorithmName name, byte[] data)
         {
 #if NET5_0_OR_GREATER

@@ -14,7 +14,7 @@
     <Company>Stosan</Company>
     <Product>Stosan.Smartcard</Product>
     <Copyright>Copyright (c) Jannick Storme (MIT license). PC/SC layer: Copyright (c) 2011, Gerhard H. Schalk (BSD license)</Copyright>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
 
     <!-- NuGet package -->
     <PackageId>Stosan.Smartcard</PackageId>
@@ -27,7 +27,7 @@
     <!-- MIT for our code plus Schalk's BSD license for the PC/SC layer: both are in the LICENSE file. -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>2.0.0: .NET 10 and .NET Standard 2.0; card data, PIN tries, certificates, National Register signature checks, CardMonitor and ReaderMonitor, async methods, export to JSON and vCard, PC/SC transactions and retries.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.1: no package dependencies any more on .NET Standard 2.0 (System.Memory dropped). 2.0.0: .NET 10 and .NET Standard 2.0; card data, PIN tries, certificates, National Register signature checks, CardMonitor and ReaderMonitor, async methods, export to JSON and vCard, PC/SC transactions and retries.</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Not every public member has an XML comment yet. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -45,10 +45,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Stosan.Smartcard.Tests" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-    <PackageReference Include="System.Memory" Version="4.6.3" />
   </ItemGroup>
 
 </Project>
